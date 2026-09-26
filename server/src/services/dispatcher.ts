@@ -1,0 +1,108 @@
+import { request as undiciRequest } from 'undici';
+import { validateUrlSafety } from './ssrf.js';
+import { signWebhookPayload } from './signer.js';
+import { config } from '../config.js';
+
+export interface DispatchOptions {
+  eventId: string;
+  url: string;
+  secret: string;
+  payload: Record<string, any>;
+  headers?: Record<string, string>;
+  connectTimeoutMs?: number;
+  bodyTimeoutMs?: number;
+}
+
+export interface DispatchResult {
+  success: boolean;
+  statusCode?: number;
+  responseHeaders?: Record<string, string>;
+  responseSnippet?: string;
+  latencyMs: number;
+  error?: string;
+}
+
+/**
+ * Expédie un webhook de manière sécurisée avec signature HMAC-SHA256,
+ * protection anti-SSRF et timeouts stricts.
+ */
+export async function dispatchWebhook(options: DispatchOptions): Promise<DispatchResult> {
+  const startTime = performance.now();
+  const connectTimeout = options.connectTimeoutMs || 5000;
+  const bodyTimeout = options.bodyTimeoutMs || 10000;
+
+  // 1. Contrôle Anti-SSRF préalable
+  if (config.SSRF_PROTECTION_ENABLED) {
+    const ssrfCheck = await validateUrlSafety(options.url);
+    if (!ssrfCheck.isSafe) {
+      return {
+        success: false,
+        latencyMs: Math.round(performance.now() - startTime),
+        error: `SSRF_BLOCKED: ${ssrfCheck.reason}`,
+      };
+    }
+  }
+
+  // 2. Génération de la signature cryptographique HMAC-SHA256
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signatureData = signWebhookPayload(options.secret, options.payload, timestamp);
+  const rawBody = JSON.stringify(options.payload);
+
+  // 3. Préparation des en-têtes de sécurité et de traçabilité
+  const requestHeaders: Record<string, string> = {
+    'content-type': 'application/json',
+    'user-agent': 'EventOps-Webhook-Engine/0.1.0',
+    'x-webhook-id': options.eventId,
+    'x-webhook-timestamp': timestamp.toString(),
+    'x-webhook-signature': signatureData.headerValue,
+    ...(options.headers || {}),
+  };
+
+  try {
+    const response = await undiciRequest(options.url, {
+      method: 'POST',
+      body: rawBody,
+      headers: requestHeaders,
+      maxRedirections: 0, // Interdire les redirections non filtrées (protection SSRF)
+      headersTimeout: bodyTimeout,
+      bodyTimeout,
+      signal: AbortSignal.timeout(bodyTimeout),
+    });
+
+    const latencyMs = Math.round(performance.now() - startTime);
+    const statusCode = response.statusCode;
+
+    // Récupération d'un extrait du corps de réponse (limité à 2000 caractères)
+    let responseSnippet: string | undefined;
+    try {
+      const responseText = await response.body.text();
+      responseSnippet = responseText.slice(0, 2000);
+    } catch {
+      responseSnippet = '<Impossible de lire le corps de réponse>';
+    }
+
+    // Conversion des en-têtes de réponse en objet plat
+    const respHeaders: Record<string, string> = {};
+    for (const [k, v] of Object.entries(response.headers)) {
+      if (typeof v === 'string') respHeaders[k] = v;
+      else if (Array.isArray(v)) respHeaders[k] = v.join(', ');
+    }
+
+    const success = statusCode >= 200 && statusCode < 300;
+
+    return {
+      success,
+      statusCode,
+      responseHeaders: respHeaders,
+      responseSnippet,
+      latencyMs,
+    };
+  } catch (err: any) {
+    const latencyMs = Math.round(performance.now() - startTime);
+    return {
+      success: false,
+      latencyMs,
+      error: err.message || 'Erreur réseau inconnue lors de l expédition',
+    };
+  }
+}

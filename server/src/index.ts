@@ -1,6 +1,8 @@
 import { buildServer } from './api/server.js';
 import { runMigrations } from './db/migrate.js';
 import { AuthService } from './services/auth.js';
+import { DeliveryWorker } from './worker/delivery-worker.js';
+import { CronScheduler } from './services/scheduler.js';
 import { pool } from './db/client.js';
 import { config } from './config.js';
 
@@ -25,13 +27,22 @@ async function start() {
     console.log(`🚀 EventOps API opérationnelle sur http://${config.HOST}:${config.PORT}`);
     console.log(`📊 Endpoint de santé : http://${config.HOST}:${config.PORT}/health`);
 
-    // 4. Gestion propre de l'arrêt (Graceful Shutdown)
+    // 4. Démarrage du moteur de distribution (Worker) et du planificateur (Cron)
+    const worker = new DeliveryWorker();
+    await worker.start();
+
+    const scheduler = new CronScheduler();
+    await scheduler.start();
+
+    // 5. Gestion propre de l'arrêt (Graceful Shutdown)
     const shutdown = async (signal: string) => {
       console.log(`\n🛑 Signal ${signal} reçu. Arrêt gracieux en cours...`);
       try {
+        await scheduler.stop();
+        await worker.stop();
         await server.close();
         await pool.end();
-        console.log('✅ Connexions réseau et base de données fermées proprement.');
+        console.log('✅ Services, connexions réseau et base de données fermés proprement.');
         process.exit(0);
       } catch (err) {
         console.error("❌ Erreur lors de l'arrêt gracieux :", err);
