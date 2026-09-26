@@ -10,7 +10,8 @@
     "start": "node dist/index.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "mock:receiver": "tsx test/mock-receiver.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^10.0.1",

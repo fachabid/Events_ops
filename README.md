@@ -26,12 +26,12 @@ In modern distributed systems and microservices architectures, sending webhooks 
 ## ✨ Key Features
 
 - 🚀 **High-Throughput Ingestion**: Returns `202 Accepted` immediately with a unique tracking UUID; callers are never blocked.
-- 🔒 **Guaranteed Idempotency**: Prevents duplicate deliveries with strict unique operation keys.
-- 🔁 **Smart Exponential Backoff & Jitter**: Automatically spaces retry attempts with randomized dispersion to avoid thundering herd on recovering targets.
+- 🔒 **Guaranteed Idempotency**: Prevents duplicate deliveries with strict unique operation keys (`UNIQUE(endpoint_id, idempotency_key)`).
+- 🔁 **Smart Exponential Backoff & Jitter**: Automatically spaces retry attempts with randomized dispersion ($\min(\text{max}, \text{base} \times 2^{\text{attempt}} + \text{jitter})$) to prevent thundering herd.
 - ⚡ **Circuit Breaker per Destination**: Pauses outbound requests when a target suffers consecutive outages (`CLOSED`, `OPEN`, `HALF_OPEN`), protecting your internal TCP connection pool.
 - 🛡️ **SSRF & DNS Rebinding Protection**: Blocks outbound requests to private RFC 1918 subnets, loopbacks, and cloud provider metadata IPs (`169.254.169.254`), with socket-level IP binding.
 - 🔐 **HMAC-SHA256 Signatures**: Injects `X-Webhook-Signature` with timestamp verification to guarantee message integrity and protect receivers against replay attacks.
-- ⏰ **Delayed & Recurring Webhooks (Cron Jobs)**: Schedule future one-off event deliveries (`scheduled_for`) or configure recurring cron-based triggers.
+- ⏰ **Delayed & Recurring Webhooks (Cron Jobs)**: Schedule future one-off event deliveries (`scheduled_for`) or configure recurring cron-based triggers via Croner.
 - 🗄️ **Dead Letter Queue (DLQ) & 1-Click Replay**: Safely archives exhausted events with support for individual or bulk replay.
 - 👥 **Enterprise Authentication & Audit Trail**: User management with HttpOnly session cookies, API keys for microservices, and an immutable audit log of all operator actions.
 - 📊 **Real-time Ops Dashboard**: A modern, dark-themed engineering console built with **Nuxt 3** and powered by **Server-Sent Events (SSE)**.
@@ -80,61 +80,71 @@ In modern distributed systems and microservices architectures, sending webhooks 
 
 ### Prerequisites
 - [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/)
-- [Node.js](https://nodejs.org/) v20+ (for local development)
+- [Node.js](https://nodejs.org/) v20+ / v24 LTS (for local development)
 
-### 1. Clone the repository
+### Option A: Complete Docker Deployment (1 Command)
 ```bash
+# Clone the repository
 git clone https://github.com/chabid19/Events_ops.git
 cd Events_ops
-```
 
-### 2. Configure environment variables
-```bash
-cp .env.example .env
+# Launch PostgreSQL and EventOps
+docker compose up --build -d
 ```
+The console is immediately accessible at **`http://localhost:3000`**!
 
-### 3. Start PostgreSQL with Docker Compose
+### Option B: Local Development
 ```bash
-docker compose up -d
-```
-
-### 4. Install dependencies and run migrations
-```bash
+# 1. Install dependencies
 npm install
-npm run db:migrate
-```
 
-### 5. Start the development server
-```bash
+# 2. Start PostgreSQL
+npm run docker:up
+
+# 3. Run database migrations
+npm run db:migrate
+
+# 4. Start the mock webhook receiver (optional, for local testing)
+npm run mock:receiver
+
+# 5. Start the engine
 npm run dev
 ```
 
-The API will be available at `http://localhost:3000`.
+### Initial Credentials
+| Field | Value |
+| :--- | :--- |
+| **Email** | `admin@eventops.internal` |
+| **Password** | `AdminSecret2026!` |
+
+*(Configurable via `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` in your `.env` file)*.
 
 ---
 
-## 🛠️ Tech Stack
+## 🎧 Mock Webhook Receiver
 
-| Component | Technology | Description |
-| :--- | :--- | :--- |
-| **Backend Engine** | [Fastify](https://fastify.dev) | High-performance, low-overhead HTTP engine |
-| **Language** | [TypeScript](https://www.typescriptlang.org) | Strict mode typing across all modules |
-| **Database & Queue** | [PostgreSQL 16](https://www.postgresql.org) | ACID persistence, `FOR UPDATE SKIP LOCKED`, JSONB |
-| **Real-time Stream** | Server-Sent Events (SSE) | Unidirectional live metric and event feed |
-| **Scheduler** | [Croner](https://github.com/Hexagon/croner) | Dependency-free in-process cron evaluator |
-| **Frontend UI** | [Nuxt 3](https://nuxt.com) + [Tailwind CSS](https://tailwindcss.com) | Modern dark-mode DevOps engineering console |
-| **Testing** | [Vitest](https://vitest.dev) | Fast unit and integration test runner |
+For local integration tests and verifying retries, circuit breakers, and timeouts, run:
+```bash
+npm run mock:receiver
+```
+It starts an HTTP server on `http://localhost:4000` with the following test routes:
+- `POST http://localhost:4000/webhook/success` → Responds with `200 OK`.
+- `POST http://localhost:4000/webhook/flaky` → Fails with `503` twice, then recovers with `200 OK` (verifies backoff).
+- `POST http://localhost:4000/webhook/rate-limit` → Responds with `429 Too Many Requests`.
+- `POST http://localhost:4000/webhook/fail` → Fails with `500` permanently (verifies DLQ transition).
+- `POST http://localhost:4000/webhook/slow` → Hangs for 12 seconds (verifies 10s strict timeout).
 
 ---
 
-## 📚 API Reference (Preview)
+## 📚 API Reference
 
-### Ingest an Event
+### 1. Ingestion (`POST /api/v1/events`)
+Returns `202 Accepted` immediately. Callers can supply an `Idempotency-Key` header to prevent duplicate deliveries.
 ```http
 POST /api/v1/events
-Authorization: Bearer <YOUR_API_KEY>
+Authorization: Bearer <API_KEY>
 Content-Type: application/json
-Idempotency-Key: op_98a7f1bc-82ef-4d81-8e01
+Idempotency-Key: op_order_9981
 
 {
   "endpoint_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -147,13 +157,34 @@ Idempotency-Key: op_98a7f1bc-82ef-4d81-8e01
 }
 ```
 
-**Response (`202 Accepted`)**:
-```json
-{
-  "event_id": "b328a6f4-1845-4209-90bc-98de5cf78190",
-  "status": "PENDING",
-  "next_retry_at": "2026-09-26T23:00:00.000Z"
-}
+### 2. Operators & Operations
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/api/v1/auth/login` | `POST` | Authenticate and obtain HttpOnly session cookie |
+| `/api/v1/auth/logout` | `POST` | Invalidate session |
+| `/api/v1/auth/me` | `GET` | Get authenticated user info |
+| `/api/v1/stats/overview` | `GET` | Real-time system KPIs and summary |
+| `/api/v1/stream` | `GET` | Server-Sent Events (SSE) live feed |
+| `/api/v1/events` | `GET` | List & filter events (status, endpoint, search) |
+| `/api/v1/events/:id` | `GET` | Deep inspect event & delivery attempt history |
+| `/api/v1/events/:id/replay` | `POST` | 1-Click replay of failed or DLQ event |
+| `/api/v1/events/replay-dlq` | `POST` | Bulk replay of entire Dead Letter Queue |
+| `/api/v1/endpoints` | `GET`, `POST` | Manage destinations and HMAC secrets |
+| `/api/v1/endpoints/:id/reset-circuit` | `POST` | Reset tripped circuit breaker to `CLOSED` |
+| `/api/v1/schedules` | `GET`, `POST` | Manage cron-based recurring triggers |
+| `/api/v1/api-keys` | `GET`, `POST`, `DELETE` | Manage microservice ingestion API keys |
+| `/api/v1/audit-logs` | `GET` | Paginated immutable operator activity log |
+
+---
+
+## 🧪 Testing
+
+```bash
+# Run the complete test suite (unit + integration)
+npm test
+
+# Run tests in watch mode
+npm run test:watch
 ```
 
 ---

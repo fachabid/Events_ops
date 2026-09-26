@@ -2,6 +2,10 @@ import Fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import jwt from '@fastify/jwt';
+import fastifyStatic from '@fastify/static';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 
 // Import des routes
@@ -66,7 +70,37 @@ export async function buildServer(): Promise<FastifyInstance> {
   await server.register(streamRoutes, { prefix: '/api/v1/stream' });
   await server.register(statsRoutes, { prefix: '/api/v1/stats' });
 
-  // 4. Gestionnaire global d'erreurs
+  // 4. Service du Dashboard Nuxt 3 SPA si compilé
+  const possiblePaths = [
+    path.resolve(process.cwd(), '../dashboard/dist'),
+    path.resolve(process.cwd(), 'dashboard/dist'),
+    path.resolve(process.cwd(), 'public'),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../dashboard/dist'),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'),
+  ];
+
+  const staticRoot = possiblePaths.find((p) => fs.existsSync(p));
+
+  if (staticRoot) {
+    await server.register(fastifyStatic, {
+      root: staticRoot,
+      prefix: '/',
+    });
+
+    server.setNotFoundHandler((request, reply) => {
+      if (request.raw.url && request.raw.url.startsWith('/api')) {
+        return reply.status(404).send({
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Point de terminaison d\'API introuvable.',
+          },
+        });
+      }
+      return reply.sendFile('index.html');
+    });
+  }
+
+  // 5. Gestionnaire global d'erreurs
   server.setErrorHandler((error: any, request, reply) => {
     server.log.error(error);
     const statusCode = error.statusCode || 500;

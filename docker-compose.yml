@@ -17,6 +17,27 @@ services:
       timeout: 5s
       retries: 5
 
+  eventops:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: eventops-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://eventops:eventops_password@postgres:5432/eventops_db
+      PORT: 3000
+      HOST: 0.0.0.0
+      JWT_SECRET: dev_super_secret_jwt_key_at_least_32_chars_long_12345
+      COOKIE_SECRET: dev_super_secret_cookie_key_at_least_32_chars_long_12345
+      INITIAL_ADMIN_EMAIL: admin@eventops.internal
+      INITIAL_ADMIN_PASSWORD: AdminSecret2026!
+      SSRF_PROTECTION_ENABLED: "false" # À activer en production avec des endpoints réels
+    ports:
+      - "3000:3000"
+
 volumes:
   postgres_data:
     name: eventops_postgres_data
