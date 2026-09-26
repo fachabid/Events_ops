@@ -1,0 +1,78 @@
+import Fastify, { FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
+import jwt from '@fastify/jwt';
+import { config } from '../config.js';
+
+// Import des routes
+import { authRoutes } from './routes/auth.js';
+import { apiKeyRoutes } from './routes/api-keys.js';
+import { endpointRoutes } from './routes/endpoints.js';
+import { eventRoutes } from './routes/events.js';
+import { scheduleRoutes } from './routes/schedules.js';
+import { auditRoutes } from './routes/audit.js';
+
+export async function buildServer(): Promise<FastifyInstance> {
+  const server = Fastify({
+    logger: {
+      level: config.LOG_LEVEL,
+      transport:
+        config.NODE_ENV === 'development'
+          ? {
+              target: 'pino-pretty',
+              options: {
+                translateTime: 'HH:MM:ss Z',
+                ignore: 'pid,hostname',
+              },
+            }
+          : undefined,
+    },
+  });
+
+  // 1. Plugins fondamentaux
+  await server.register(cors, {
+    origin: true,
+    credentials: true,
+  });
+
+  await server.register(cookie, {
+    secret: config.COOKIE_SECRET,
+  });
+
+  await server.register(jwt, {
+    secret: config.JWT_SECRET,
+  });
+
+  // 2. Route de vérification de santé (Healthcheck)
+  server.get('/health', async () => {
+    return {
+      status: 'ok',
+      service: 'eventops-engine',
+      version: '0.1.0',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+    };
+  });
+
+  // 3. Enregistrement des préfixes d'API
+  await server.register(authRoutes, { prefix: '/api/v1/auth' });
+  await server.register(apiKeyRoutes, { prefix: '/api/v1/api-keys' });
+  await server.register(endpointRoutes, { prefix: '/api/v1/endpoints' });
+  await server.register(eventRoutes, { prefix: '/api/v1/events' });
+  await server.register(scheduleRoutes, { prefix: '/api/v1/schedules' });
+  await server.register(auditRoutes, { prefix: '/api/v1/audit-logs' });
+
+  // 4. Gestionnaire global d'erreurs
+  server.setErrorHandler((error: any, request, reply) => {
+    server.log.error(error);
+    const statusCode = error.statusCode || 500;
+    return reply.status(statusCode).send({
+      error: {
+        code: error.code || 'INTERNAL_SERVER_ERROR',
+        message: error.message || 'Une erreur inattendue est survenue.',
+      },
+    });
+  });
+
+  return server;
+}
