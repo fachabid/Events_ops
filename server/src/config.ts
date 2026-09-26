@@ -11,8 +11,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.string().default('info'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL est requise pour EventOps'),
-  
+  DATABASE_URL: z.string().default('postgresql://eventops:eventops_password@localhost:5432/eventops_db'),
   // Sécurité et Authentification
   JWT_SECRET: z.string().min(16, 'JWT_SECRET doit comporter au moins 16 caractères').default('dev_secret_jwt_key_event_ops_minimum_32_chars_ok'),
   COOKIE_SECRET: z.string().min(16, 'COOKIE_SECRET doit comporter au moins 16 caractères').default('dev_secret_cookie_key_event_ops_minimum_32_chars'),
