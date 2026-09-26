@@ -3,6 +3,7 @@ import { runMigrations } from './db/migrate.js';
 import { AuthService } from './services/auth.js';
 import { DeliveryWorker } from './worker/delivery-worker.js';
 import { CronScheduler } from './services/scheduler.js';
+import { EventStreamService } from './services/event-stream.js';
 import { pool } from './db/client.js';
 import { config } from './config.js';
 
@@ -34,10 +35,14 @@ async function start() {
     const scheduler = new CronScheduler();
     await scheduler.start();
 
-    // 5. Gestion propre de l'arrêt (Graceful Shutdown)
+    // 5. Démarrage du service de flux temps réel SSE
+    await EventStreamService.start();
+
+    // 6. Gestion propre de l'arrêt (Graceful Shutdown)
     const shutdown = async (signal: string) => {
       console.log(`\n🛑 Signal ${signal} reçu. Arrêt gracieux en cours...`);
       try {
+        await EventStreamService.stop();
         await scheduler.stop();
         await worker.stop();
         await server.close();

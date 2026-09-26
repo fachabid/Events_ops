@@ -87,6 +87,9 @@ export class CircuitBreakerService {
       WHERE endpoint_id = $1
     `;
     await query(sql, [endpointId]);
+    try {
+      await query(`NOTIFY circuit_reset, '${endpointId}'`);
+    } catch {}
   }
 
   /**
@@ -115,6 +118,9 @@ export class CircuitBreakerService {
          WHERE endpoint_id = $1`,
         [endpointId, newFailures, now, nextProbe]
       );
+      try {
+        await query(`NOTIFY circuit_tripped, '${endpointId}'`);
+      } catch {}
       return { tripped: true, newState: 'OPEN', consecutiveFailures: newFailures };
     }
 
@@ -132,6 +138,9 @@ export class CircuitBreakerService {
          WHERE endpoint_id = $1`,
         [endpointId, newFailures, now, nextProbe]
       );
+      try {
+        await query(`NOTIFY circuit_tripped, '${endpointId}'`);
+      } catch {}
       return { tripped: true, newState: 'OPEN', consecutiveFailures: newFailures };
     }
 

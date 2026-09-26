@@ -96,5 +96,23 @@ describe('Fastify API Integration Tests', () => {
 
       expect(response.statusCode).toBe(401);
     });
+
+    it('bloque l accès au flux SSE temps réel sans session', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/stream',
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    it('bloque l accès aux statistiques sans session', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/stats/overview',
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 });

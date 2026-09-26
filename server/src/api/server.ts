@@ -11,6 +11,8 @@ import { endpointRoutes } from './routes/endpoints.js';
 import { eventRoutes } from './routes/events.js';
 import { scheduleRoutes } from './routes/schedules.js';
 import { auditRoutes } from './routes/audit.js';
+import { streamRoutes } from './routes/stream.js';
+import { statsRoutes } from './routes/stats.js';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const server = Fastify({
@@ -61,6 +63,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   await server.register(eventRoutes, { prefix: '/api/v1/events' });
   await server.register(scheduleRoutes, { prefix: '/api/v1/schedules' });
   await server.register(auditRoutes, { prefix: '/api/v1/audit-logs' });
+  await server.register(streamRoutes, { prefix: '/api/v1/stream' });
+  await server.register(statsRoutes, { prefix: '/api/v1/stats' });
 
   // 4. Gestionnaire global d'erreurs
   server.setErrorHandler((error: any, request, reply) => {

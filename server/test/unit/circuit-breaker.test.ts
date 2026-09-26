@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mock du module db/client pour tester la machine à états sans base active
 vi.mock('../../src/db/client.js', () => {
   return {
-    query: vi.fn(),
+    query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
   };
 });
 
@@ -16,6 +16,7 @@ describe('Circuit Breaker State Machine', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedQuery.mockResolvedValue({ rows: [], rowCount: 0 });
   });
 
   it('autorise l exécution quand le circuit est CLOSED', async () => {
