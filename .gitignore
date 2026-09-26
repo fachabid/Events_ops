@@ -1,0 +1,47 @@
+# Dépendances Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Fichiers d'environnement & Secrets (Crucial pour la sécurité)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Builds et sorties de compilation
+dist/
+build/
+.output/
+.nuxt/
+*.tsbuildinfo
+
+# Logs & Couverture de tests
+logs/
+*.log
+coverage/
+.nyc_output/
+
+# Base de données locale & données temporaires
+postgres_data/
+*.sqlite
+*.sqlite3
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+*.swp
+*.swo
+
+# Rapports et caches temporaires
+.cache/
+.temp/
+tmp/

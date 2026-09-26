@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: eventops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: eventops
+      POSTGRES_PASSWORD: eventops_password
+      POSTGRES_DB: eventops_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventops -d eventops_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+    name: eventops_postgres_data
