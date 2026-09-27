@@ -16,7 +16,8 @@
     "db:migrate": "npm --workspace=server run db:migrate",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "mock:receiver": "npm --workspace=server run mock:receiver"
+    "mock:receiver": "npm --workspace=server run mock:receiver",
+    "seed:demo": "npm --workspace=server run seed:demo"
   },
   "keywords": [
     "webhook",
