@@ -1,0 +1,541 @@
+<template>
+  <div class="space-y-6">
+    <!-- En-tête -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-white tracking-tight">Utilisateurs & Équipe</h1>
+        <p class="text-xs text-slate-400 mt-1">
+          Contrôle des accès basés sur les rôles (RBAC) pour les ingénieurs DevOps et opérateurs
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <UButton
+          icon="i-heroicons-arrow-path"
+          color="gray"
+          variant="outline"
+          size="sm"
+          :loading="loading"
+          @click="fetchUsers"
+        >
+          Actualiser
+        </UButton>
+        <UButton
+          v-if="currentUser?.role === 'ADMIN'"
+          icon="i-heroicons-user-plus"
+          color="emerald"
+          size="sm"
+          @click="openCreateModal"
+        >
+          Nouvel Utilisateur
+        </UButton>
+      </div>
+    </div>
+
+    <!-- Statistiques rapides RBAC -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
+        <div class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Total Équipe</div>
+        <div class="text-2xl font-bold text-white mt-1">{{ users.length }}</div>
+      </div>
+      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
+        <div class="text-[11px] font-mono text-purple-400 uppercase tracking-wider">Administrateurs</div>
+        <div class="text-2xl font-bold text-purple-400 mt-1">{{ adminCount }}</div>
+      </div>
+      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
+        <div class="text-[11px] font-mono text-emerald-400 uppercase tracking-wider">Opérateurs</div>
+        <div class="text-2xl font-bold text-emerald-400 mt-1">{{ operatorCount }}</div>
+      </div>
+      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
+        <div class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Comptes Actifs</div>
+        <div class="text-2xl font-bold text-emerald-400 mt-1">{{ activeCount }}</div>
+      </div>
+    </div>
+
+    <!-- Tableau des Utilisateurs -->
+    <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl overflow-hidden shadow-sm">
+      <div v-if="loading" class="p-12 text-center text-xs text-slate-500 font-mono">
+        Chargement des membres de l'équipe...
+      </div>
+      <div v-else-if="users.length === 0" class="p-12 text-center text-xs text-slate-500">
+        Aucun utilisateur trouvé.
+      </div>
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-900/60 text-slate-400 border-b border-slate-800 uppercase font-mono text-[10px] tracking-wider">
+            <tr>
+              <th class="py-3 px-4">Utilisateur</th>
+              <th class="py-3 px-4">Rôle</th>
+              <th class="py-3 px-4">Statut</th>
+              <th class="py-3 px-4">Dernière Connexion</th>
+              <th class="py-3 px-4">Créé le</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 font-sans">
+            <tr
+              v-for="u in users"
+              :key="u.id"
+              class="hover:bg-slate-800/30 transition"
+              :class="{ 'opacity-60': !u.is_active }"
+            >
+              <!-- Nom & Email -->
+              <td class="py-3 px-4">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono border"
+                    :class="getUserAvatarClass(u.role)"
+                  >
+                    {{ u.name.charAt(0).toUpperCase() }}
+                  </div>
+                  <div>
+                    <div class="font-semibold text-white flex items-center gap-2">
+                      {{ u.name }}
+                      <span v-if="u.id === currentUser?.id" class="text-[9px] uppercase px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                        Vous
+                      </span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 font-mono">{{ u.email }}</div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Rôle -->
+              <td class="py-3 px-4">
+                <UBadge
+                  :color="getRoleColor(u.role)"
+                  variant="subtle"
+                  size="xs"
+                  class="font-mono text-[10px]"
+                >
+                  {{ u.role }}
+                </UBadge>
+              </td>
+
+              <!-- Statut -->
+              <td class="py-3 px-4">
+                <UBadge
+                  :color="u.is_active ? 'emerald' : 'rose'"
+                  variant="subtle"
+                  size="xs"
+                >
+                  {{ u.is_active ? 'ACTIF' : 'DÉSACTIVÉ' }}
+                </UBadge>
+              </td>
+
+              <!-- Dernière Connexion -->
+              <td class="py-3 px-4 font-mono text-slate-400 text-[11px]">
+                {{ u.last_login_at ? formatDate(u.last_login_at) : 'Jamais connecté' }}
+              </td>
+
+              <!-- Date de Création -->
+              <td class="py-3 px-4 font-mono text-slate-500 text-[11px]">
+                {{ formatDate(u.created_at) }}
+              </td>
+
+              <!-- Actions -->
+              <td class="py-3 px-4 text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <!-- Voir l'audit de cet utilisateur -->
+                  <NuxtLink
+                    :to="`/audit?userId=${u.id}`"
+                    class="p-1 rounded text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition"
+                    title="Consulter l'historique d'activités"
+                  >
+                    <UIcon name="i-heroicons-shield-check" class="w-4 h-4" />
+                  </NuxtLink>
+
+                  <template v-if="currentUser?.role === 'ADMIN'">
+                    <!-- Modifier rôle & statut -->
+                    <UButton
+                      icon="i-heroicons-pencil-square"
+                      color="gray"
+                      variant="ghost"
+                      size="xs"
+                      title="Modifier rôle et statut"
+                      @click="openEditModal(u)"
+                    />
+
+                    <!-- Réinitialiser mot de passe -->
+                    <UButton
+                      icon="i-heroicons-key"
+                      color="gray"
+                      variant="ghost"
+                      size="xs"
+                      title="Réinitialiser le mot de passe"
+                      @click="openResetPasswordModal(u)"
+                    />
+
+                    <!-- Supprimer -->
+                    <UButton
+                      v-if="u.id !== currentUser?.id"
+                      icon="i-heroicons-trash"
+                      color="red"
+                      variant="ghost"
+                      size="xs"
+                      title="Supprimer l'utilisateur"
+                      @click="handleDelete(u)"
+                    />
+                  </template>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Modal Création Utilisateur -->
+    <UModal v-model="showCreateModal">
+      <div class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <UIcon name="i-heroicons-user-plus" class="w-4 h-4 text-emerald-400" />
+            Créer un Nouvel Utilisateur
+          </h3>
+          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showCreateModal = false" />
+        </div>
+
+        <form @submit.prevent="handleCreateUser" class="space-y-4 text-xs">
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Nom complet de l'opérateur</label>
+            <UInput v-model="createForm.name" placeholder="ex: Sarah Connor" size="sm" required />
+          </div>
+
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Adresse Email professionnelle</label>
+            <UInput v-model="createForm.email" type="email" placeholder="sarah@eventops.internal" size="sm" required />
+          </div>
+
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Mot de passe temporaire</label>
+            <UInput
+              v-model="createForm.password"
+              type="password"
+              placeholder="Minimum 8 caractères"
+              size="sm"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Rôle & Permissions RBAC</label>
+            <select
+              v-model="createForm.role"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="OPERATOR">OPERATOR - Rejeux DLQ, endpoints, tâches cron</option>
+              <option value="ADMIN">ADMIN - Contrôle total, gestion utilisateurs, clés d'API</option>
+              <option value="VIEWER">VIEWER - Consultation uniquement (lecture seule)</option>
+            </select>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <UButton color="gray" variant="ghost" size="sm" @click="showCreateModal = false">Annuler</UButton>
+            <UButton type="submit" color="emerald" size="sm" :loading="saving">Créer l'utilisateur</UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- Modal Édition Rôle / Statut -->
+    <UModal v-model="showEditModal">
+      <div v-if="editingUser" class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-emerald-400" />
+            Modifier l'accès : {{ editingUser.name }}
+          </h3>
+          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showEditModal = false" />
+        </div>
+
+        <form @submit.prevent="handleUpdateUser" class="space-y-4 text-xs">
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Nom</label>
+            <UInput v-model="editForm.name" size="sm" required />
+          </div>
+
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Rôle RBAC</label>
+            <select
+              v-model="editForm.role"
+              :disabled="editingUser.id === currentUser?.id"
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+            >
+              <option value="OPERATOR">OPERATOR - Rejeux DLQ, endpoints, tâches cron</option>
+              <option value="ADMIN">ADMIN - Contrôle total</option>
+              <option value="VIEWER">VIEWER - Consultation seule</option>
+            </select>
+            <p v-if="editingUser.id === currentUser?.id" class="text-[11px] text-amber-400 mt-1">
+              Vous ne pouvez pas modifier votre propre rôle d'administrateur.
+            </p>
+          </div>
+
+          <div class="pt-2">
+            <label class="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                v-model="editForm.is_active"
+                :disabled="editingUser.id === currentUser?.id"
+                class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500"
+              />
+              <span class="text-slate-300 font-medium">Compte Actif (Autoriser les connexions)</span>
+            </label>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <UButton color="gray" variant="ghost" size="sm" @click="showEditModal = false">Annuler</UButton>
+            <UButton type="submit" color="emerald" size="sm" :loading="saving">Sauvegarder</UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+
+    <!-- Modal Réinitialisation Mot de Passe -->
+    <UModal v-model="showResetPasswordModal">
+      <div v-if="resetPasswordUser" class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <UIcon name="i-heroicons-key" class="w-4 h-4 text-emerald-400" />
+            Réinitialiser le Mot de Passe
+          </h3>
+          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showResetPasswordModal = false" />
+        </div>
+
+        <form @submit.prevent="handleResetPassword" class="space-y-4 text-xs">
+          <p class="text-slate-400">
+            Définir un nouveau mot de passe pour <strong class="text-white">{{ resetPasswordUser.name }}</strong> ({{ resetPasswordUser.email }}).
+          </p>
+
+          <div>
+            <label class="block text-slate-300 mb-1 font-medium">Nouveau mot de passe</label>
+            <UInput
+              v-model="newPassword"
+              type="password"
+              placeholder="Minimum 8 caractères"
+              size="sm"
+              required
+            />
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
+            <UButton color="gray" variant="ghost" size="sm" @click="showResetPasswordModal = false">Annuler</UButton>
+            <UButton type="submit" color="emerald" size="sm" :loading="saving">Mettre à jour le mot de passe</UButton>
+          </div>
+        </form>
+      </div>
+    </UModal>
+  </div>
+</template>
+
+<script setup lang="ts">
+const { user: currentUser } = useAuth();
+const { apiFetch } = useApi();
+const toast = useToast();
+
+const users = ref<any[]>([]);
+const loading = ref(false);
+const saving = ref(false);
+
+const showCreateModal = ref(false);
+const showEditModal = ref(false);
+const showResetPasswordModal = ref(false);
+
+const editingUser = ref<any>(null);
+const resetPasswordUser = ref<any>(null);
+const newPassword = ref('');
+
+const createForm = reactive({
+  name: '',
+  email: '',
+  password: '',
+  role: 'OPERATOR',
+});
+
+const editForm = reactive({
+  name: '',
+  role: 'OPERATOR',
+  is_active: true,
+});
+
+const adminCount = computed(() => users.value.filter((u) => u.role === 'ADMIN').length);
+const operatorCount = computed(() => users.value.filter((u) => u.role === 'OPERATOR').length);
+const activeCount = computed(() => users.value.filter((u) => u.is_active).length);
+
+const fetchUsers = async () => {
+  try {
+    loading.value = true;
+    const res = await apiFetch<any>('/api/v1/users');
+    users.value = res.users;
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur',
+      description: err.data?.error?.message || 'Impossible de récupérer les utilisateurs',
+      color: 'red',
+    });
+  } finally {
+    loading.value = false;
+  }
+};
+
+const openCreateModal = () => {
+  createForm.name = '';
+  createForm.email = '';
+  createForm.password = '';
+  createForm.role = 'OPERATOR';
+  showCreateModal.value = true;
+};
+
+const handleCreateUser = async () => {
+  try {
+    saving.value = true;
+    await apiFetch('/api/v1/users', {
+      method: 'POST',
+      body: createForm,
+    });
+    toast.add({
+      title: 'Succès',
+      description: `L'utilisateur ${createForm.name} a été créé avec succès.`,
+      color: 'emerald',
+    });
+    showCreateModal.value = false;
+    await fetchUsers();
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur de création',
+      description: err.data?.error?.message || 'Impossible de créer l\'utilisateur',
+      color: 'red',
+    });
+  } finally {
+    saving.value = false;
+  }
+};
+
+const openEditModal = (u: any) => {
+  editingUser.value = u;
+  editForm.name = u.name;
+  editForm.role = u.role;
+  editForm.is_active = u.is_active;
+  showEditModal.value = true;
+};
+
+const handleUpdateUser = async () => {
+  if (!editingUser.value) return;
+  try {
+    saving.value = true;
+    await apiFetch(`/api/v1/users/${editingUser.value.id}`, {
+      method: 'PUT',
+      body: editForm,
+    });
+    toast.add({
+      title: 'Mise à jour réussie',
+      description: `L'utilisateur ${editForm.name} a été mis à jour.`,
+      color: 'emerald',
+    });
+    showEditModal.value = false;
+    await fetchUsers();
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur de modification',
+      description: err.data?.error?.message || 'Échec de la mise à jour',
+      color: 'red',
+    });
+  } finally {
+    saving.value = false;
+  }
+};
+
+const openResetPasswordModal = (u: any) => {
+  resetPasswordUser.value = u;
+  newPassword.value = '';
+  showResetPasswordModal.value = true;
+};
+
+const handleResetPassword = async () => {
+  if (!resetPasswordUser.value) return;
+  try {
+    saving.value = true;
+    await apiFetch(`/api/v1/users/${resetPasswordUser.value.id}/reset-password`, {
+      method: 'POST',
+      body: { newPassword: newPassword.value },
+    });
+    toast.add({
+      title: 'Mot de passe mis à jour',
+      description: `Nouveau mot de passe enregistré pour ${resetPasswordUser.value.name}.`,
+      color: 'emerald',
+    });
+    showResetPasswordModal.value = false;
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur',
+      description: err.data?.error?.message || 'Impossible de réinitialiser le mot de passe',
+      color: 'red',
+    });
+  } finally {
+    saving.value = false;
+  }
+};
+
+const handleDelete = async (u: any) => {
+  if (!confirm(`Êtes-vous sûr de vouloir supprimer définitivement ${u.name} (${u.email}) ?`)) {
+    return;
+  }
+  try {
+    await apiFetch(`/api/v1/users/${u.id}`, {
+      method: 'DELETE',
+    });
+    toast.add({
+      title: 'Utilisateur supprimé',
+      description: `${u.name} a été retiré de l'équipe.`,
+      color: 'emerald',
+    });
+    await fetchUsers();
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur de suppression',
+      description: err.data?.error?.message || 'Impossible de supprimer cet utilisateur',
+      color: 'red',
+    });
+  }
+};
+
+const getRoleColor = (role: string) => {
+  switch (role) {
+    case 'ADMIN':
+      return 'purple';
+    case 'OPERATOR':
+      return 'emerald';
+    case 'VIEWER':
+      return 'gray';
+    default:
+      return 'gray';
+  }
+};
+
+const getUserAvatarClass = (role: string) => {
+  switch (role) {
+    case 'ADMIN':
+      return 'bg-purple-950/60 text-purple-400 border-purple-800/80';
+    case 'OPERATOR':
+      return 'bg-emerald-950/60 text-emerald-400 border-emerald-800/80';
+    case 'VIEWER':
+      return 'bg-slate-900 text-slate-400 border-slate-700';
+    default:
+      return 'bg-slate-900 text-slate-400 border-slate-700';
+  }
+};
+
+const formatDate = (dateStr: string) => {
+  return new Date(dateStr).toLocaleString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+onMounted(() => {
+  fetchUsers();
+});
+</script>

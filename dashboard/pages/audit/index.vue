@@ -4,7 +4,9 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-white tracking-tight">Piste d'Audit des Opérateurs</h1>
-        <p class="text-xs text-slate-400 mt-1">Historique immuable de chaque action réalisée sur la plateforme (Rejeux, Endpoints, Clés, Connexions)</p>
+        <p class="text-xs text-slate-400 mt-1">
+          Historique immuable et traçabilité de chaque action réalisée sur EventOps (Rejeux, Endpoints, Clés, Utilisateurs)
+        </p>
       </div>
 
       <div class="flex items-center gap-3">
@@ -21,13 +23,85 @@
       </div>
     </div>
 
+    <!-- Barre de filtres avancée -->
+    <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+      <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+        <!-- Filtre par Opérateur -->
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] font-mono text-slate-400 uppercase">Opérateur :</label>
+          <select
+            v-model="selectedUserId"
+            class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            @change="handleFilterChange"
+          >
+            <option value="">Tous les opérateurs</option>
+            <option v-for="u in usersList" :key="u.id" :value="u.id">
+              {{ u.name }} ({{ u.role }})
+            </option>
+          </select>
+        </div>
+
+        <!-- Filtre par Type d'Action -->
+        <div class="flex items-center gap-2">
+          <label class="text-[11px] font-mono text-slate-400 uppercase">Action :</label>
+          <select
+            v-model="selectedAction"
+            class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            @change="handleFilterChange"
+          >
+            <option value="">Toutes les actions</option>
+            <optgroup label="Rejeux & Résilience">
+              <option value="EVENT_REPLAYED">Rejeu d'événement unitaire</option>
+              <option value="DLQ_MASS_REPLAYED">Rejeu massif du Dead-Letter Queue</option>
+              <option value="CIRCUIT_BREAKER_RESET">Réinitialisation Circuit Breaker</option>
+            </optgroup>
+            <optgroup label="Gestion Utilisateurs & Sécurité">
+              <option value="USER_LOGIN">Connexion réussie</option>
+              <option value="USER_LOGOUT">Déconnexion</option>
+              <option value="USER_LOGIN_FAILED">Échec de connexion</option>
+              <option value="USER_CREATED">Création d'utilisateur</option>
+              <option value="USER_UPDATED">Modification d'utilisateur</option>
+              <option value="USER_STATUS_TOGGLED">Activation / Désactivation</option>
+              <option value="USER_PASSWORD_RESET">Réinitialisation de mot de passe</option>
+              <option value="USER_DELETED">Suppression d'utilisateur</option>
+            </optgroup>
+            <optgroup label="Endpoints & Schedules">
+              <option value="ENDPOINT_CREATED">Création d'un Endpoint</option>
+              <option value="ENDPOINT_UPDATED">Mise à jour d'un Endpoint</option>
+              <option value="ENDPOINT_DELETED">Suppression d'un Endpoint</option>
+              <option value="SCHEDULE_CREATED">Création de tâche Cron</option>
+              <option value="SCHEDULE_DELETED">Suppression de tâche Cron</option>
+            </optgroup>
+            <optgroup label="Clés d'API Machine">
+              <option value="API_KEY_CREATED">Génération de Clé d'API</option>
+              <option value="API_KEY_REVOKED">Révocation de Clé d'API</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+
+      <!-- Indicateur de filtre actif & Bouton Réinitialiser -->
+      <div v-if="selectedUserId || selectedAction" class="flex items-center gap-2">
+        <span class="text-[11px] text-amber-400 font-mono">Filtre actif</span>
+        <UButton
+          size="xs"
+          color="gray"
+          variant="ghost"
+          icon="i-heroicons-x-mark"
+          @click="resetFilters"
+        >
+          Réinitialiser
+        </UButton>
+      </div>
+    </div>
+
     <!-- Tableau d'Audit -->
     <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl overflow-hidden shadow-sm">
       <div v-if="loading" class="p-12 text-center text-xs text-slate-500 font-mono">
         Chargement du journal d'audit...
       </div>
       <div v-else-if="logs.length === 0" class="p-12 text-center text-xs text-slate-500">
-        Aucune entrée dans la piste d'audit pour le moment.
+        Aucune entrée trouvée correspondant aux critères sélectionnés.
       </div>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-xs">
@@ -52,7 +126,13 @@
               </td>
 
               <td class="py-3 px-4">
-                <div class="font-semibold text-white">{{ log.user_name || 'Système / Anonyme' }}</div>
+                <div
+                  class="font-semibold text-white cursor-pointer hover:text-emerald-400 transition"
+                  :title="log.user_id ? 'Filtrer sur cet opérateur' : ''"
+                  @click="log.user_id ? filterByUser(log.user_id) : null"
+                >
+                  {{ log.user_name || 'Système / Anonyme' }}
+                </div>
                 <div class="text-[11px] text-slate-500 font-mono">{{ log.user_email || '-' }}</div>
               </td>
 
@@ -83,6 +163,7 @@
                   color="gray"
                   variant="ghost"
                   size="xs"
+                  title="Voir les métadonnées de l'action"
                   @click="openDetails(log)"
                 />
                 <span v-else class="text-slate-600 font-mono text-[10px]">-</span>
@@ -94,7 +175,7 @@
 
       <!-- Pagination -->
       <div class="p-4 border-t border-slate-800/80 bg-slate-900/30 flex items-center justify-between text-xs text-slate-400">
-        <div>Total : {{ totalLogs }} entrée(s) d'audit enregistrée(s)</div>
+        <div>Total : {{ totalLogs }} entrée(s) trouvée(s)</div>
         <div class="flex items-center gap-2">
           <UButton
             icon="i-heroicons-chevron-left"
@@ -121,16 +202,21 @@
     <UModal v-model="showDetailsModal">
       <div v-if="selectedLog" class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
-            <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-emerald-400" />
-            Audit Action : {{ selectedLog.action }}
-          </h3>
+          <div>
+            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
+              <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-emerald-400" />
+              {{ selectedLog.action }}
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Par {{ selectedLog.user_name || 'Système' }} à {{ formatDate(selectedLog.created_at) }}
+            </p>
+          </div>
           <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showDetailsModal = false" />
         </div>
 
         <div>
-          <label class="block text-slate-400 text-xs mb-1 font-mono">Détails enregistrés :</label>
-          <pre class="p-3 bg-slate-950 border border-slate-800 rounded text-xs font-mono text-emerald-400 overflow-x-auto">{{ JSON.stringify(selectedLog.details, null, 2) }}</pre>
+          <label class="block text-slate-400 text-xs mb-1 font-mono">Détails enregistrés (Audit Trail Immuable) :</label>
+          <pre class="p-3 bg-slate-950 border border-slate-800 rounded text-xs font-mono text-emerald-400 overflow-x-auto max-h-80">{{ JSON.stringify(selectedLog.details, null, 2) }}</pre>
         </div>
 
         <div class="flex justify-end pt-2">
@@ -142,21 +228,44 @@
 </template>
 
 <script setup lang="ts">
+const route = useRoute();
+const router = useRouter();
 const { apiFetch } = useApi();
 
 const logs = ref<any[]>([]);
 const totalLogs = ref(0);
+const usersList = ref<any[]>([]);
 const loading = ref(false);
 const limit = ref(25);
 const offset = ref(0);
 
+const selectedUserId = ref<string>((route.query.userId as string) || '');
+const selectedAction = ref<string>('');
+
 const showDetailsModal = ref(false);
 const selectedLog = ref<any>(null);
+
+const fetchUsersList = async () => {
+  try {
+    const res = await apiFetch<any>('/api/v1/users');
+    usersList.value = res.users || [];
+  } catch (err) {
+    console.error('Erreur chargement liste utilisateurs pour filtres :', err);
+  }
+};
 
 const fetchLogs = async () => {
   try {
     loading.value = true;
-    const res = await apiFetch<any>(`/api/v1/audit-logs?limit=${limit.value}&offset=${offset.value}`);
+    let url = `/api/v1/audit-logs?limit=${limit.value}&offset=${offset.value}`;
+    if (selectedUserId.value) {
+      url += `&userId=${encodeURIComponent(selectedUserId.value)}`;
+    }
+    if (selectedAction.value) {
+      url += `&action=${encodeURIComponent(selectedAction.value)}`;
+    }
+
+    const res = await apiFetch<any>(url);
     logs.value = res.audit_logs;
     totalLogs.value = res.total;
   } catch (err) {
@@ -166,6 +275,31 @@ const fetchLogs = async () => {
   }
 };
 
+const handleFilterChange = () => {
+  offset.value = 0;
+  // Mettre à jour l'URL sans rechargement
+  router.replace({
+    query: {
+      ...route.query,
+      userId: selectedUserId.value || undefined,
+    },
+  });
+  fetchLogs();
+};
+
+const filterByUser = (userId: string) => {
+  selectedUserId.value = userId;
+  handleFilterChange();
+};
+
+const resetFilters = () => {
+  selectedUserId.value = '';
+  selectedAction.value = '';
+  offset.value = 0;
+  router.replace({ query: {} });
+  fetchLogs();
+};
+
 const openDetails = (log: any) => {
   selectedLog.value = log;
   showDetailsModal.value = true;
@@ -173,9 +307,10 @@ const openDetails = (log: any) => {
 
 const getActionColor = (action: string) => {
   if (action.includes('REPLAY')) return 'emerald';
-  if (action.includes('RESET')) return 'amber';
-  if (action.includes('DELETE')) return 'red';
+  if (action.includes('RESET') || action.includes('PASSWORD')) return 'amber';
+  if (action.includes('DELETE') || action.includes('REVOKE') || action.includes('FAILED')) return 'red';
   if (action.includes('LOGIN')) return 'cyan';
+  if (action.includes('USER_CREATED') || action.includes('USER_STATUS')) return 'purple';
   return 'indigo';
 };
 
@@ -190,7 +325,19 @@ const formatDate = (isoStr: string) => {
   });
 };
 
-onMounted(() => {
-  fetchLogs();
+watch(
+  () => route.query.userId,
+  (newUserId) => {
+    if (newUserId !== undefined && newUserId !== selectedUserId.value) {
+      selectedUserId.value = (newUserId as string) || '';
+      offset.value = 0;
+      fetchLogs();
+    }
+  }
+);
+
+onMounted(async () => {
+  await fetchUsersList();
+  await fetchLogs();
 });
 </script>

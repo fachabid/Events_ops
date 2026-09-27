@@ -114,5 +114,14 @@ describe('Fastify API Integration Tests', () => {
 
       expect(response.statusCode).toBe(401);
     });
+
+    it('bloque l accès à la gestion des utilisateurs sans session', async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/v1/users',
+      });
+
+      expect(response.statusCode).toBe(401);
+    });
   });
 });

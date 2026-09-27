@@ -17,6 +17,7 @@ import { scheduleRoutes } from './routes/schedules.js';
 import { auditRoutes } from './routes/audit.js';
 import { streamRoutes } from './routes/stream.js';
 import { statsRoutes } from './routes/stats.js';
+import { userRoutes } from './routes/users.js';
 
 function getLoggerTransport() {
   if (config.NODE_ENV !== 'development') return undefined;
@@ -77,6 +78,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await server.register(eventRoutes, { prefix: '/api/v1/events' });
   await server.register(scheduleRoutes, { prefix: '/api/v1/schedules' });
   await server.register(auditRoutes, { prefix: '/api/v1/audit-logs' });
+  await server.register(userRoutes, { prefix: '/api/v1/users' });
   await server.register(streamRoutes, { prefix: '/api/v1/stream' });
   await server.register(statsRoutes, { prefix: '/api/v1/stats' });
 

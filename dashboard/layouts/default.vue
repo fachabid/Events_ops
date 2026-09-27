@@ -142,6 +142,7 @@ const navItems = [
   { label: 'Endpoints & Circuits', path: '/endpoints', icon: 'i-heroicons-bolt' },
   { label: 'Tâches Cron (Schedules)', path: '/schedules', icon: 'i-heroicons-clock' },
   { label: 'Clés d\'API', path: '/api-keys', icon: 'i-heroicons-key' },
+  { label: 'Utilisateurs & Équipe', path: '/users', icon: 'i-heroicons-user-group' },
   { label: 'Piste d\'Audit', path: '/audit', icon: 'i-heroicons-shield-check' },
 ];
 

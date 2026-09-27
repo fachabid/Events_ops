@@ -71,6 +71,20 @@ export async function requireSession(request: FastifyRequest, reply: FastifyRepl
 }
 
 /**
+ * Middleware pour restreindre l'accès aux administrateurs uniquement.
+ */
+export async function requireAdmin(request: FastifyRequest, reply: FastifyReply) {
+  await requireSession(request, reply);
+  if (reply.sent) return;
+
+  if (request.user?.role !== 'ADMIN') {
+    return reply.status(403).send({
+      error: { code: 'FORBIDDEN', message: 'Action réservée aux administrateurs système.' },
+    });
+  }
+}
+
+/**
  * Middleware pour l'accès Machine-to-Machine des microservices.
  * Accepte les en-têtes Authorization: Bearer <API_KEY> ou X-API-Key: <API_KEY>.
  * 
