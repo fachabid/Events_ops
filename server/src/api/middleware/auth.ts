@@ -40,7 +40,7 @@ export async function requireSession(request: FastifyRequest, reply: FastifyRepl
       });
     }
 
-    const decoded = await request.jwtVerify<{ id: string; email: string }>();
+    const decoded = request.server.jwt.verify<{ id: string; email: string }>(token);
 
     const sql = `
       SELECT id, email, name, role, is_active

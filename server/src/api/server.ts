@@ -53,6 +53,10 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   await server.register(jwt, {
     secret: config.JWT_SECRET,
+    cookie: {
+      cookieName: 'token',
+      signed: false,
+    },
   });
 
   // 2. Route de vérification de santé (Healthcheck)
