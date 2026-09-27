@@ -109,6 +109,7 @@ export class AuditService {
 
     return {
       logs: dataRes.rows,
+      audit_logs: dataRes.rows,
       total: countRes.rows[0]?.total || 0,
       limit,
       offset,

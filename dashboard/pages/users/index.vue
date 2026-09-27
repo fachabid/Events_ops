@@ -211,11 +211,27 @@
             <label class="block text-slate-300 mb-1 font-medium">Mot de passe temporaire</label>
             <UInput
               v-model="createForm.password"
-              type="password"
+              :type="showCreatePassword ? 'text' : 'password'"
               placeholder="Minimum 8 caractères"
               size="sm"
               required
-            />
+              :ui="{ icon: { trailing: { pointer: '' } } }"
+            >
+              <template #trailing>
+                <UButton
+                  type="button"
+                  color="gray"
+                  variant="link"
+                  size="xs"
+                  :icon="showCreatePassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
+                  :padded="false"
+                  tabindex="-1"
+                  class="text-slate-400 hover:text-emerald-400 transition"
+                  title="Afficher ou masquer le mot de passe"
+                  @click="showCreatePassword = !showCreatePassword"
+                />
+              </template>
+            </UInput>
           </div>
 
           <div>
@@ -311,11 +327,27 @@
             <label class="block text-slate-300 mb-1 font-medium">Nouveau mot de passe</label>
             <UInput
               v-model="newPassword"
-              type="password"
+              :type="showResetPassword ? 'text' : 'password'"
               placeholder="Minimum 8 caractères"
               size="sm"
               required
-            />
+              :ui="{ icon: { trailing: { pointer: '' } } }"
+            >
+              <template #trailing>
+                <UButton
+                  type="button"
+                  color="gray"
+                  variant="link"
+                  size="xs"
+                  :icon="showResetPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
+                  :padded="false"
+                  tabindex="-1"
+                  class="text-slate-400 hover:text-emerald-400 transition"
+                  title="Afficher ou masquer le mot de passe"
+                  @click="showResetPassword = !showResetPassword"
+                />
+              </template>
+            </UInput>
           </div>
 
           <div class="flex justify-end gap-2 pt-3 border-t border-slate-800">
@@ -344,6 +376,8 @@ const showResetPasswordModal = ref(false);
 const editingUser = ref<any>(null);
 const resetPasswordUser = ref<any>(null);
 const newPassword = ref('');
+const showCreatePassword = ref(false);
+const showResetPassword = ref(false);
 
 const createForm = reactive({
   name: '',
@@ -383,6 +417,7 @@ const openCreateModal = () => {
   createForm.email = '';
   createForm.password = '';
   createForm.role = 'OPERATOR';
+  showCreatePassword.value = false;
   showCreateModal.value = true;
 };
 
@@ -448,6 +483,7 @@ const handleUpdateUser = async () => {
 const openResetPasswordModal = (u: any) => {
   resetPasswordUser.value = u;
   newPassword.value = '';
+  showResetPassword.value = false;
   showResetPasswordModal.value = true;
 };
 

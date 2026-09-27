@@ -43,14 +43,32 @@
           <label class="block text-xs font-medium text-slate-300 mb-1.5">Mot de Passe</label>
           <UInput
             v-model="password"
-            type="password"
+            :type="showPassword ? 'text' : 'password'"
             placeholder="••••••••••••"
             icon="i-heroicons-lock-closed"
             size="md"
             required
             autocomplete="current-password"
-            :ui="{ color: { white: { outline: 'bg-slate-900/60 border-slate-700 focus:border-emerald-500' } } }"
-          />
+            :ui="{
+              color: { white: { outline: 'bg-slate-900/60 border-slate-700 focus:border-emerald-500' } },
+              icon: { trailing: { pointer: '' } }
+            }"
+          >
+            <template #trailing>
+              <UButton
+                type="button"
+                color="gray"
+                variant="link"
+                size="xs"
+                :icon="showPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
+                :padded="false"
+                tabindex="-1"
+                class="text-slate-400 hover:text-emerald-400 transition"
+                title="Afficher ou masquer le mot de passe"
+                @click="showPassword = !showPassword"
+              />
+            </template>
+          </UInput>
         </div>
 
         <UButton
@@ -88,6 +106,7 @@ definePageMeta({
 
 const email = ref('');
 const password = ref('');
+const showPassword = ref(false);
 const errorMessage = ref('');
 const { login, loading } = useAuth();
 const router = useRouter();

@@ -100,7 +100,7 @@
       <div v-if="loading" class="p-12 text-center text-xs text-slate-500 font-mono">
         Chargement du journal d'audit...
       </div>
-      <div v-else-if="logs.length === 0" class="p-12 text-center text-xs text-slate-500">
+      <div v-else-if="!logs || logs.length === 0" class="p-12 text-center text-xs text-slate-500">
         Aucune entrée trouvée correspondant aux critères sélectionnés.
       </div>
       <div v-else class="overflow-x-auto">
@@ -266,8 +266,8 @@ const fetchLogs = async () => {
     }
 
     const res = await apiFetch<any>(url);
-    logs.value = res.audit_logs;
-    totalLogs.value = res.total;
+    logs.value = res.logs || res.audit_logs || [];
+    totalLogs.value = res.total || 0;
   } catch (err) {
     console.error('Erreur chargement logs :', err);
   } finally {
