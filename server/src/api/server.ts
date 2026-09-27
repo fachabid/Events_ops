@@ -18,20 +18,26 @@ import { auditRoutes } from './routes/audit.js';
 import { streamRoutes } from './routes/stream.js';
 import { statsRoutes } from './routes/stats.js';
 
+function getLoggerTransport() {
+  if (config.NODE_ENV !== 'development') return undefined;
+  try {
+    return {
+      target: 'pino-pretty',
+      options: {
+        translateTime: 'HH:MM:ss Z',
+        ignore: 'pid,hostname',
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function buildServer(): Promise<FastifyInstance> {
   const server = Fastify({
     logger: {
       level: config.LOG_LEVEL,
-      transport:
-        config.NODE_ENV === 'development'
-          ? {
-              target: 'pino-pretty',
-              options: {
-                translateTime: 'HH:MM:ss Z',
-                ignore: 'pid,hostname',
-              },
-            }
-          : undefined,
+      transport: getLoggerTransport(),
     },
   });
 
