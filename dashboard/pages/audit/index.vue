@@ -71,6 +71,7 @@
               <option value="ENDPOINT_UPDATED">Mise à jour d'un Endpoint</option>
               <option value="ENDPOINT_DELETED">Suppression d'un Endpoint</option>
               <option value="SCHEDULE_CREATED">Création de tâche Cron</option>
+              <option value="SCHEDULE_TRIGGERED">Déclenchement manuel de tâche Cron</option>
               <option value="SCHEDULE_DELETED">Suppression de tâche Cron</option>
             </optgroup>
             <optgroup label="Clés d'API Machine">
@@ -123,7 +124,8 @@
             <tr
               v-for="log in logs"
               :key="log.id"
-              class="hover:bg-slate-800/40 transition"
+              class="hover:bg-slate-800/40 transition cursor-pointer"
+              @click="openDetails(log)"
             >
               <td class="py-3.5 px-4 font-mono text-slate-300 text-xs whitespace-nowrap">
                 {{ formatDate(log.created_at) }}
@@ -133,7 +135,7 @@
                 <div
                   class="font-semibold text-white cursor-pointer hover:text-teal-300 transition"
                   :title="log.user_id ? 'Filtrer sur cet opérateur' : ''"
-                  @click="log.user_id ? filterByUser(log.user_id) : null"
+                  @click.stop="log.user_id ? filterByUser(log.user_id) : null"
                 >
                   {{ log.user_name || 'Système / Anonyme' }}
                 </div>
@@ -160,18 +162,16 @@
                 {{ log.ip_address || '127.0.0.1' }}
               </td>
 
-              <td class="py-3.5 px-4 text-right">
+              <td class="py-3.5 px-4 text-right" @click.stop>
                 <UButton
-                  v-if="log.details && Object.keys(log.details).length > 0"
-                  icon="i-heroicons-code-bracket"
+                  icon="i-heroicons-eye"
                   color="gray"
                   variant="ghost"
                   size="xs"
                   class="text-slate-400 hover:text-white"
-                  title="Voir les métadonnées de l'action"
+                  title="Consulter l'entrée d'audit"
                   @click="openDetails(log)"
                 />
-                <span v-else class="text-slate-500 font-mono text-xs">-</span>
               </td>
             </tr>
           </tbody>
@@ -215,15 +215,46 @@
               {{ selectedLog.action }}
             </h3>
             <p class="text-xs text-slate-300 mt-1">
-              Par <strong class="text-white">{{ selectedLog.user_name || 'Système' }}</strong> le {{ formatDate(selectedLog.created_at) }}
+              Par <strong class="text-white">{{ selectedLog.user_name || 'Système / Anonyme' }}</strong> le {{ formatDate(selectedLog.created_at) }}
             </p>
           </div>
           <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showDetailsModal = false" />
         </div>
 
+        <!-- Contexte Cible & Réseau -->
+        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+          <div>
+            <span class="text-slate-400 block text-[11px]">Cible de l'action :</span>
+            <span class="font-mono text-emerald-400 uppercase font-semibold text-xs">{{ selectedLog.target_type }}</span>
+            <span v-if="selectedLog.target_id" class="text-slate-300 font-mono block text-xs truncate mt-0.5" :title="selectedLog.target_id">
+              {{ selectedLog.target_id }}
+            </span>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[11px]">Origine réseau :</span>
+            <span class="font-mono text-slate-200 text-xs">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
+            <span v-if="selectedLog.user_agent" class="text-slate-400 text-[11px] block truncate mt-0.5" :title="selectedLog.user_agent">
+              {{ selectedLog.user_agent }}
+            </span>
+          </div>
+        </div>
+
         <div>
-          <label class="block text-slate-300 text-xs mb-1.5 font-medium">Métadonnées enregistrées (Audit Trail Immuable) :</label>
-          <pre class="p-3.5 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-emerald-400 overflow-x-auto max-h-80">{{ JSON.stringify(selectedLog.details, null, 2) }}</pre>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-slate-300 text-xs font-medium">Métadonnées enregistrées (Audit Trail Immuable) :</label>
+            <UButton
+              v-if="selectedLog.details && Object.keys(selectedLog.details).length > 0"
+              icon="i-heroicons-clipboard-document"
+              color="gray"
+              variant="ghost"
+              size="2xs"
+              class="text-slate-400 hover:text-white"
+              @click="copyJson(selectedLog.details)"
+            >
+              Copier JSON
+            </UButton>
+          </div>
+          <pre class="p-3.5 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-emerald-400 overflow-x-auto max-h-80">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
         </div>
 
         <div class="flex justify-end pt-2 border-t border-slate-800">
@@ -238,6 +269,26 @@
 const route = useRoute();
 const router = useRouter();
 const { apiFetch } = useApi();
+const toast = useToast();
+
+const copyJson = async (data: any) => {
+  try {
+    const text = JSON.stringify(data, null, 2);
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const el = document.createElement('textarea');
+      el.value = text;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
+    toast.add({ title: 'Métadonnées copiées !', color: 'emerald', timeout: 2000 });
+  } catch {
+    toast.add({ title: 'Échec de copie', color: 'red' });
+  }
+};
 
 const logs = ref<any[]>([]);
 const totalLogs = ref(0);

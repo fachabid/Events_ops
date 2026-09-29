@@ -80,8 +80,9 @@
             <tr
               v-for="k in filteredKeys"
               :key="k.id"
-              class="hover:bg-slate-800/40 transition"
+              class="hover:bg-slate-800/40 transition cursor-pointer"
               :class="{ 'opacity-60': !k.is_active }"
+              @click="openDetails(k)"
             >
               <td class="py-3.5 px-4 font-semibold text-white">
                 {{ k.name }}
@@ -135,8 +136,19 @@
                 {{ formatDate(k.created_at) }}
               </td>
 
-              <td class="py-3.5 px-4 text-right">
+              <td class="py-3.5 px-4 text-right" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
+                  <!-- Action Voir les détails & snippets -->
+                  <UButton
+                    icon="i-heroicons-eye"
+                    color="gray"
+                    variant="ghost"
+                    size="xs"
+                    class="text-slate-400 hover:text-white"
+                    title="Voir les détails et snippets d'intégration"
+                    @click="openDetails(k)"
+                  />
+
                   <!-- Action Clé Active : Révoquer -->
                   <UButton
                     v-if="k.is_active"
@@ -298,6 +310,161 @@
         </div>
       </div>
     </UModal>
+
+    <!-- Modal d'Inspection Approfondie de la Clé d'API -->
+    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
+      <div v-if="selectedApiKey" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-6">
+        <!-- En-tête Modal -->
+        <div class="flex items-start justify-between border-b border-slate-800 pb-4">
+          <div>
+            <div class="flex items-center gap-3">
+              <h3 class="text-base font-bold text-white">{{ selectedApiKey.name }}</h3>
+              <UBadge
+                :color="selectedApiKey.is_active ? 'emerald' : 'red'"
+                variant="subtle"
+                size="xs"
+                class="font-mono text-[11px] font-semibold"
+              >
+                {{ selectedApiKey.is_active ? 'ACTIF' : 'RÉVOQUÉ' }}
+              </UBadge>
+            </div>
+            <div class="text-xs font-mono text-slate-400 mt-1 flex items-center gap-2">
+              <span>ID : {{ selectedApiKey.id }}</span>
+              <UIcon
+                name="i-heroicons-clipboard-document"
+                class="w-3.5 h-3.5 text-slate-400 hover:text-white cursor-pointer transition"
+                title="Copier l'UUID"
+                @click="copySnippetText(selectedApiKey.id, 'ID copié !')"
+              />
+            </div>
+          </div>
+
+          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showDetailsModal = false" />
+        </div>
+
+        <!-- Synthèse Clé & Métadonnées -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Préfixe public :</span>
+            <span class="font-mono text-teal-300 font-bold text-xs mt-0.5 block">{{ selectedApiKey.key_prefix }}...</span>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Permissions :</span>
+            <div class="flex flex-wrap gap-1 mt-0.5">
+              <UBadge
+                v-for="p in formatPermissions(selectedApiKey.permissions)"
+                :key="p"
+                color="gray"
+                variant="subtle"
+                size="xs"
+                class="font-mono text-[10px]"
+              >
+                {{ p }}
+              </UBadge>
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Date de création :</span>
+            <span class="font-mono text-slate-200 text-xs mt-0.5 block">{{ formatDate(selectedApiKey.created_at) }}</span>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Dernière activité :</span>
+            <span class="font-mono text-slate-200 text-xs mt-0.5 block">
+              {{ selectedApiKey.last_used_at ? formatDate(selectedApiKey.last_used_at) : 'Jamais' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Section Snippets d'intégration -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-white">Exemple d'Ingestion Webhook HTTP :</span>
+              <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-800 text-[11px]">
+                <button
+                  type="button"
+                  @click="codeSnippetLang = 'curl'"
+                  class="px-2.5 py-0.5 rounded font-mono transition"
+                  :class="codeSnippetLang === 'curl' ? 'bg-slate-800 text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'"
+                >
+                  cURL
+                </button>
+                <button
+                  type="button"
+                  @click="codeSnippetLang = 'node'"
+                  class="px-2.5 py-0.5 rounded font-mono transition"
+                  :class="codeSnippetLang === 'node' ? 'bg-slate-800 text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'"
+                >
+                  Node.js
+                </button>
+                <button
+                  type="button"
+                  @click="codeSnippetLang = 'python'"
+                  class="px-2.5 py-0.5 rounded font-mono transition"
+                  :class="codeSnippetLang === 'python' ? 'bg-slate-800 text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'"
+                >
+                  Python
+                </button>
+              </div>
+            </div>
+
+            <UButton
+              icon="i-heroicons-clipboard-document"
+              color="gray"
+              variant="ghost"
+              size="2xs"
+              class="text-slate-400 hover:text-white"
+              @click="copySnippetText(currentCodeSnippet, 'Snippet copié !')"
+            >
+              Copier Exemple
+            </UButton>
+          </div>
+
+          <pre class="p-3.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-emerald-400 text-xs overflow-x-auto max-h-56">{{ currentCodeSnippet }}</pre>
+        </div>
+
+        <!-- Pied de Modal : Actions -->
+        <div class="flex items-center justify-between pt-4 border-t border-slate-800">
+          <div>
+            <UButton
+              v-if="selectedApiKey.is_active"
+              icon="i-heroicons-no-symbol"
+              color="amber"
+              variant="outline"
+              size="sm"
+              @click="handleRevokeFromModal"
+            >
+              Révoquer cette clé
+            </UButton>
+            <div v-else class="flex items-center gap-2">
+              <UButton
+                icon="i-heroicons-arrow-path"
+                color="emerald"
+                variant="outline"
+                size="sm"
+                @click="handleReactivateFromModal"
+              >
+                Réactiver la clé
+              </UButton>
+              <UButton
+                icon="i-heroicons-trash"
+                color="red"
+                variant="outline"
+                size="sm"
+                @click="handlePermanentDeleteFromModal"
+              >
+                Supprimer définitivement
+              </UButton>
+            </div>
+          </div>
+
+          <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -308,6 +475,9 @@ const toast = useToast();
 const apiKeys = ref<any[]>([]);
 const loading = ref(false);
 const showCreateModal = ref(false);
+const showDetailsModal = ref(false);
+const selectedApiKey = ref<any>(null);
+const codeSnippetLang = ref<'curl' | 'node' | 'python'>('curl');
 const creating = ref(false);
 const keyName = ref('');
 const permEventsWrite = ref(true);
@@ -512,6 +682,111 @@ const handlePermanentDelete = async (k: any) => {
     });
   }
 };
+
+const openDetails = (k: any) => {
+  selectedApiKey.value = { ...k };
+  codeSnippetLang.value = 'curl';
+  showDetailsModal.value = true;
+};
+
+const handleRevokeFromModal = async () => {
+  if (!selectedApiKey.value) return;
+  await handleRevoke(selectedApiKey.value);
+  const updated = apiKeys.value.find((k) => k.id === selectedApiKey.value.id);
+  if (updated) selectedApiKey.value = { ...updated };
+};
+
+const handleReactivateFromModal = async () => {
+  if (!selectedApiKey.value) return;
+  await handleReactivate(selectedApiKey.value);
+  const updated = apiKeys.value.find((k) => k.id === selectedApiKey.value.id);
+  if (updated) selectedApiKey.value = { ...updated };
+};
+
+const handlePermanentDeleteFromModal = async () => {
+  if (!selectedApiKey.value) return;
+  const id = selectedApiKey.value.id;
+  await handlePermanentDelete(selectedApiKey.value);
+  if (!apiKeys.value.some((k) => k.id === id)) {
+    showDetailsModal.value = false;
+  }
+};
+
+const copySnippetText = async (text: string, msg: string) => {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const el = document.createElement('textarea');
+      el.value = text;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
+    toast.add({ title: msg, color: 'emerald', timeout: 2000 });
+  } catch {
+    toast.add({ title: 'Échec de copie', color: 'red' });
+  }
+};
+
+const currentCodeSnippet = computed(() => {
+  const prefix = selectedApiKey.value?.key_prefix ? `${selectedApiKey.value.key_prefix}...` : 'ev_live_votre_cle';
+
+  if (codeSnippetLang.value === 'curl') {
+    return `curl -X POST http://localhost:3000/api/v1/events \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: ${prefix}" \\
+  -d '{
+    "endpoint_id": "UUID_DE_DESTINATION",
+    "event_type": "commande.payee",
+    "payload": {
+      "order_id": "ord_987654",
+      "amount": 49.90,
+      "currency": "EUR"
+    }
+  }'`;
+  }
+
+  if (codeSnippetLang.value === 'node') {
+    return `// Ingestion d'événement Webhook en Node.js / TypeScript
+const res = await fetch('http://localhost:3000/api/v1/events', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-API-Key': '${prefix}'
+  },
+  body: JSON.stringify({
+    endpoint_id: 'UUID_DE_DESTINATION',
+    event_type: 'commande.payee',
+    payload: { order_id: 'ord_987654', amount: 49.90 }
+  })
+});
+const data = await res.json();
+console.log('Événement accepté (202):', data.event_id);`;
+  }
+
+  return `# Ingestion d'événement Webhook en Python
+import requests
+
+url = "http://localhost:3000/api/v1/events"
+headers = {
+    "Content-Type": "application/json",
+    "X-API-Key": "${prefix}"
+}
+payload = {
+    "endpoint_id": "UUID_DE_DESTINATION",
+    "event_type": "commande.payee",
+    "payload": {
+        "order_id": "ord_987654",
+        "amount": 49.90
+    }
+}
+
+response = requests.post(url, json=payload, headers=headers)
+print("Statut:", response.status_code)
+print("Réponse:", response.json())`;
+});
 
 const formatDate = (isoStr: string) => {
   const d = new Date(isoStr);

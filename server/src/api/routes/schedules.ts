@@ -214,4 +214,60 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
 
     return reply.send({ message: 'Tâche planifiée supprimée avec succès.' });
   });
+
+  /**
+   * POST /api/v1/schedules/:id/trigger
+   * Déclenche manuellement et immédiatement la tâche planifiée.
+   */
+  fastify.post<{ Params: { id: string } }>('/:id/trigger', async (request, reply) => {
+    const { id } = request.params;
+
+    const schedRes = await query('SELECT * FROM schedules WHERE id = $1', [id]);
+    if (schedRes.rows.length === 0) {
+      return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Tâche planifiée introuvable.' } });
+    }
+
+    const schedule = schedRes.rows[0];
+
+    const epRes = await query('SELECT id, is_active FROM endpoints WHERE id = $1', [schedule.endpoint_id]);
+    if (epRes.rows.length === 0) {
+      return reply.status(404).send({ error: { code: 'ENDPOINT_NOT_FOUND', message: 'La destination associée n existe plus.' } });
+    }
+
+    const insertEventSql = `
+      INSERT INTO events (endpoint_id, event_type, payload, status, next_retry_at)
+      VALUES ($1, $2, $3, 'PENDING', NOW())
+      RETURNING id, status, created_at
+    `;
+    const eventRes = await query(insertEventSql, [
+      schedule.endpoint_id,
+      schedule.event_type,
+      typeof schedule.payload === 'string' ? schedule.payload : JSON.stringify(schedule.payload || {}),
+    ]);
+
+    const createdEvent = eventRes.rows[0];
+
+    await query('UPDATE schedules SET last_run_at = NOW(), updated_at = NOW() WHERE id = $1', [id]);
+
+    query(`NOTIFY new_event, '${createdEvent.id}'`).catch(() => {});
+
+    await AuditService.log({
+      userId: request.user?.id,
+      action: 'SCHEDULE_TRIGGERED',
+      targetType: 'schedule',
+      targetId: id,
+      details: {
+        scheduleName: schedule.name,
+        eventId: createdEvent.id,
+        eventType: schedule.event_type,
+      },
+      ipAddress: request.ip,
+      userAgent: request.headers['user-agent'] || null,
+    });
+
+    return reply.status(202).send({
+      message: 'Tâche récurrente déclenchée immédiatement avec succès.',
+      event_id: createdEvent.id,
+    });
+  });
 }

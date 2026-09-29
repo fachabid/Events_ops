@@ -77,8 +77,9 @@
             <tr
               v-for="u in users"
               :key="u.id"
-              class="hover:bg-slate-800/40 transition"
+              class="hover:bg-slate-800/40 transition cursor-pointer"
               :class="{ 'opacity-60': !u.is_active }"
+              @click="openDetails(u)"
             >
               <!-- Nom & Email -->
               <td class="py-3.5 px-4">
@@ -136,8 +137,19 @@
               </td>
 
               <!-- Actions -->
-              <td class="py-3.5 px-4 text-right">
+              <td class="py-3.5 px-4 text-right" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
+                  <!-- Consulter profil et permissions -->
+                  <UButton
+                    icon="i-heroicons-eye"
+                    color="gray"
+                    variant="ghost"
+                    size="xs"
+                    class="text-slate-400 hover:text-white"
+                    title="Consulter la fiche profil et les permissions"
+                    @click="openDetails(u)"
+                  />
+
                   <!-- Voir l'audit de cet utilisateur -->
                   <NuxtLink
                     :to="`/audit?userId=${u.id}`"
@@ -362,6 +374,143 @@
         </form>
       </div>
     </UModal>
+
+    <!-- Modal d'Inspection Approfondie du Profil Utilisateur -->
+    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-2xl' }">
+      <div v-if="selectedUser" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-6">
+        <!-- En-tête Profil -->
+        <div class="flex items-start justify-between border-b border-slate-800 pb-4">
+          <div class="flex items-center gap-3.5">
+            <div
+              class="w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold font-mono border"
+              :class="getUserAvatarClass(selectedUser.role)"
+            >
+              {{ selectedUser.name.charAt(0).toUpperCase() }}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-bold text-white">{{ selectedUser.name }}</h3>
+                <span v-if="selectedUser.id === currentUser?.id" class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300 border border-teal-500/20 font-mono">
+                  Vous
+                </span>
+                <UBadge
+                  :color="selectedUser.is_active ? 'emerald' : 'rose'"
+                  variant="subtle"
+                  size="xs"
+                  class="font-semibold"
+                >
+                  {{ selectedUser.is_active ? 'ACTIF' : 'DÉSACTIVÉ' }}
+                </UBadge>
+              </div>
+              <div class="text-xs text-slate-400 font-mono mt-0.5">{{ selectedUser.email }}</div>
+            </div>
+          </div>
+
+          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showDetailsModal = false" />
+        </div>
+
+        <!-- Informations Générales & Horodatages -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Rôle assigné :</span>
+            <UBadge :color="getRoleColor(selectedUser.role)" variant="subtle" size="xs" class="font-mono font-bold mt-1">
+              {{ selectedUser.role }}
+            </UBadge>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Dernière connexion :</span>
+            <span class="font-mono text-slate-200 text-xs mt-1 block">
+              {{ selectedUser.last_login_at ? formatDate(selectedUser.last_login_at) : 'Jamais connecté' }}
+            </span>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Date de création :</span>
+            <span class="font-mono text-slate-200 text-xs mt-1 block">{{ formatDate(selectedUser.created_at) }}</span>
+          </div>
+
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <span class="text-slate-400 block text-[11px]">Identifiant UUID :</span>
+            <div class="flex items-center gap-1 mt-1">
+              <span class="font-mono text-slate-300 text-xs truncate">{{ selectedUser.id.slice(0, 8) }}...</span>
+              <UIcon
+                name="i-heroicons-clipboard-document"
+                class="w-3.5 h-3.5 text-slate-400 hover:text-white cursor-pointer transition shrink-0"
+                title="Copier l'UUID"
+                @click="copyText(selectedUser.id, 'UUID copié !')"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Matrice des Droits & Permissions RBAC -->
+        <div class="p-4 bg-slate-900/60 rounded-xl border border-slate-800 space-y-3 text-xs">
+          <div class="font-semibold text-white flex items-center gap-2">
+            <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-teal-400" />
+            Périmètre d'action du rôle {{ selectedUser.role }}
+          </div>
+          <p class="text-slate-300 text-xs">
+            {{ getRoleDescription(selectedUser.role) }}
+          </p>
+          <div class="space-y-1.5 pt-1 text-slate-300">
+            <div class="flex items-center gap-2">
+              <UIcon :name="canManageTeam(selectedUser.role) ? 'i-heroicons-check-circle' : 'i-heroicons-x-circle'" :class="canManageTeam(selectedUser.role) ? 'text-emerald-400' : 'text-slate-600'" class="w-4 h-4" />
+              <span>Gestion de l'équipe (création, modification et suppression des membres)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <UIcon :name="canManageEndpoints(selectedUser.role) ? 'i-heroicons-check-circle' : 'i-heroicons-x-circle'" :class="canManageEndpoints(selectedUser.role) ? 'text-emerald-400' : 'text-slate-600'" class="w-4 h-4" />
+              <span>Gestion des destinations, coupes-circuits, clés d'API et cron webhooks</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <UIcon :name="canReplayEvents(selectedUser.role) ? 'i-heroicons-check-circle' : 'i-heroicons-x-circle'" :class="canReplayEvents(selectedUser.role) ? 'text-emerald-400' : 'text-slate-600'" class="w-4 h-4" />
+              <span>Rejeu des événements en échec et vidage de la Dead-Letter Queue (DLQ)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Raccourci vers la piste d'audit -->
+        <div class="flex items-center justify-between p-3.5 bg-slate-950 border border-slate-800 rounded-lg text-xs">
+          <div class="text-slate-300">
+            Voir l'ensemble des actions et connexions consignées pour cet utilisateur :
+          </div>
+          <NuxtLink
+            :to="`/audit?userId=${selectedUser.id}`"
+            class="text-xs font-semibold text-teal-400 hover:text-teal-300 flex items-center gap-1.5 transition shrink-0"
+          >
+            <span>Ouvrir l'audit</span>
+            <UIcon name="i-heroicons-arrow-right" class="w-3.5 h-3.5" />
+          </NuxtLink>
+        </div>
+
+        <!-- Pied de Modal : Actions Administrateur -->
+        <div class="flex items-center justify-between pt-4 border-t border-slate-800">
+          <div v-if="currentUser?.role === 'ADMIN'" class="flex items-center gap-2">
+            <UButton
+              icon="i-heroicons-pencil-square"
+              color="gray"
+              variant="outline"
+              size="sm"
+              @click="openEditModalFromDetails"
+            >
+              Modifier profil
+            </UButton>
+            <UButton
+              icon="i-heroicons-key"
+              color="gray"
+              variant="outline"
+              size="sm"
+              @click="openResetPasswordFromDetails"
+            >
+              Réinitialiser mot de passe
+            </UButton>
+          </div>
+          <div v-else></div>
+
+          <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+        </div>
+      </div>
+    </UModal>
   </div>
 </template>
 
@@ -377,6 +526,8 @@ const saving = ref(false);
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
 const showResetPasswordModal = ref(false);
+const showDetailsModal = ref(false);
+const selectedUser = ref<any>(null);
 
 const editingUser = ref<any>(null);
 const resetPasswordUser = ref<any>(null);
@@ -563,6 +714,60 @@ const getUserAvatarClass = (role: string) => {
       return 'bg-slate-800 text-slate-300 border-slate-700';
     default:
       return 'bg-slate-800 text-slate-300 border-slate-700';
+  }
+};
+
+const openDetails = (u: any) => {
+  selectedUser.value = { ...u };
+  showDetailsModal.value = true;
+};
+
+const openEditModalFromDetails = () => {
+  if (!selectedUser.value) return;
+  const target = selectedUser.value;
+  showDetailsModal.value = false;
+  openEditModal(target);
+};
+
+const openResetPasswordFromDetails = () => {
+  if (!selectedUser.value) return;
+  const target = selectedUser.value;
+  showDetailsModal.value = false;
+  openResetPasswordModal(target);
+};
+
+const getRoleDescription = (role: string) => {
+  switch (role) {
+    case 'ADMIN':
+      return 'Privilèges absolus sur le cluster EventOps : gestion de l\'équipe, rotation des clés et suppression des ressources.';
+    case 'OPERATOR':
+      return 'Exploitation quotidienne : création d\'endpoints, configuration des tâches cron, analyse des flux et rejeux d\'événements.';
+    case 'VIEWER':
+      return 'Consultation seule : audit, surveillance des métriques et des événements sans possibilité d\'altération.';
+    default:
+      return 'Profil standard avec droits de lecture.';
+  }
+};
+
+const canManageTeam = (role: string) => role === 'ADMIN';
+const canManageEndpoints = (role: string) => role === 'ADMIN' || role === 'OPERATOR';
+const canReplayEvents = (role: string) => role === 'ADMIN' || role === 'OPERATOR';
+
+const copyText = async (text: string, msg: string) => {
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const el = document.createElement('textarea');
+      el.value = text;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+    }
+    toast.add({ title: msg, color: 'emerald', timeout: 2000 });
+  } catch {
+    toast.add({ title: 'Échec de copie', color: 'red' });
   }
 };
 
