@@ -254,13 +254,13 @@
           <!-- Contenu Tab 1 : Payload JSON -->
           <div v-if="activeTab === 'payload'" class="space-y-4">
             <div class="flex items-center justify-between text-xs text-slate-300">
-              <span>Destination cible : <strong class="text-white font-mono">{{ selectedEventData.event.endpoint_url }}</strong></span>
+              <span class="truncate mr-2">Destination cible : <strong class="text-white font-mono break-all">{{ selectedEventData.event.endpoint_url }}</strong></span>
               <UButton
                 icon="i-heroicons-clipboard-document"
                 color="gray"
                 variant="ghost"
                 size="2xs"
-                class="text-slate-300 hover:text-white"
+                class="text-slate-300 hover:text-white shrink-0"
                 @click="copyToClipboard(JSON.stringify(selectedEventData.event.payload, null, 2), 'JSON copié !')"
               >
                 Copier JSON
@@ -301,6 +301,28 @@
                 <pre class="p-2.5 bg-slate-950 border border-slate-800 rounded font-mono text-xs text-slate-200 overflow-x-auto max-h-28">{{ att.response_body_snippet }}</pre>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Pied de Modal : Actions -->
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
+          <span class="text-xs text-slate-500 font-mono truncate">
+            UUID : {{ selectedEventData.event.id }}
+          </span>
+
+          <div class="flex items-center justify-end gap-2 shrink-0">
+            <UButton
+              v-if="selectedEventData.event.status === 'DEAD_LETTER' || selectedEventData.event.status === 'FAILED'"
+              icon="i-heroicons-arrow-path"
+              color="emerald"
+              variant="outline"
+              size="sm"
+              :loading="replayingSingle"
+              @click="handleReplay(selectedEventData.event.id)"
+            >
+              Rejouer maintenant
+            </UButton>
+            <UButton color="gray" size="sm" class="shrink-0" @click="showDetailsModal = false">Fermer</UButton>
           </div>
         </div>
       </div>

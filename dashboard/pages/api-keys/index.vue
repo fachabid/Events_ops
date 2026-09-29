@@ -344,12 +344,17 @@
 
         <!-- Synthèse Clé & Métadonnées -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
             <span class="text-slate-400 block text-[11px]">Préfixe public :</span>
-            <span class="font-mono text-teal-300 font-bold text-xs mt-0.5 block">{{ selectedApiKey.key_prefix }}...</span>
+            <span
+              class="font-mono text-teal-300 font-bold text-xs mt-0.5 block truncate select-all"
+              :title="selectedApiKey.key_prefix"
+            >
+              {{ selectedApiKey.key_prefix }}...
+            </span>
           </div>
 
-          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
             <span class="text-slate-400 block text-[11px]">Permissions :</span>
             <div class="flex flex-wrap gap-1 mt-0.5">
               <UBadge
@@ -365,14 +370,14 @@
             </div>
           </div>
 
-          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
             <span class="text-slate-400 block text-[11px]">Date de création :</span>
-            <span class="font-mono text-slate-200 text-xs mt-0.5 block">{{ formatDate(selectedApiKey.created_at) }}</span>
+            <span class="font-mono text-slate-200 text-xs mt-0.5 block truncate">{{ formatDate(selectedApiKey.created_at) }}</span>
           </div>
 
-          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
             <span class="text-slate-400 block text-[11px]">Dernière activité :</span>
-            <span class="font-mono text-slate-200 text-xs mt-0.5 block">
+            <span class="font-mono text-slate-200 text-xs mt-0.5 block truncate">
               {{ selectedApiKey.last_used_at ? formatDate(selectedApiKey.last_used_at) : 'Jamais' }}
             </span>
           </div>
@@ -380,8 +385,8 @@
 
         <!-- Section Snippets d'intégration -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <div class="flex items-center gap-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-semibold text-white">Exemple d'Ingestion Webhook HTTP :</span>
               <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-800 text-[11px]">
                 <button
@@ -416,7 +421,7 @@
               color="gray"
               variant="ghost"
               size="2xs"
-              class="text-slate-400 hover:text-white"
+              class="text-slate-400 hover:text-white shrink-0 self-end sm:self-auto"
               @click="copySnippetText(currentCodeSnippet, 'Snippet copié !')"
             >
               Copier Exemple
@@ -427,8 +432,8 @@
         </div>
 
         <!-- Pied de Modal : Actions -->
-        <div class="flex items-center justify-between pt-4 border-t border-slate-800">
-          <div>
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
+          <div class="flex flex-wrap items-center gap-2">
             <UButton
               v-if="selectedApiKey.is_active"
               icon="i-heroicons-no-symbol"
@@ -439,7 +444,7 @@
             >
               Révoquer cette clé
             </UButton>
-            <div v-else class="flex items-center gap-2">
+            <template v-else>
               <UButton
                 icon="i-heroicons-arrow-path"
                 color="emerald"
@@ -458,10 +463,10 @@
               >
                 Supprimer définitivement
               </UButton>
-            </div>
+            </template>
           </div>
 
-          <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+          <UButton color="gray" size="sm" class="self-end sm:self-auto shrink-0" @click="showDetailsModal = false">Fermer</UButton>
         </div>
       </div>
     </UModal>

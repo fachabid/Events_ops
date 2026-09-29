@@ -251,8 +251,8 @@
 
           <!-- Onglet 2 : Télémétrie Coupe-Circuit -->
           <div v-if="detailActiveTab === 'circuit'" class="space-y-4 text-xs">
-            <div class="grid grid-cols-2 gap-3">
-              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
                 <span class="text-slate-400 block text-[11px]">État du circuit :</span>
                 <span
                   class="font-mono font-bold text-sm"
@@ -264,33 +264,33 @@
                 >
                   {{ selectedEndpoint.circuit_state || 'CLOSED' }}
                 </span>
-                <span class="text-slate-400 text-[11px] block mt-0.5">
+                <span class="text-slate-400 text-[11px] block mt-0.5 truncate">
                   {{ selectedEndpoint.circuit_state === 'OPEN' ? 'Flux suspendus (protection active)' : 'Trafic normal autorisé' }}
                 </span>
               </div>
 
-              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
                 <span class="text-slate-400 block text-[11px]">Échecs consécutifs :</span>
                 <span class="font-mono font-bold text-sm text-slate-100">
                   {{ selectedEndpoint.consecutive_failures ?? 0 }} / 5
                 </span>
-                <span class="text-slate-400 text-[11px] block mt-0.5">
+                <span class="text-slate-400 text-[11px] block mt-0.5 truncate">
                   Seuil de coupure automatique : 5 échecs consécutifs
                 </span>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
                 <span class="text-slate-400 block text-[11px]">Dernière panne enregistrée :</span>
-                <span class="font-mono text-slate-200">
+                <span class="font-mono text-slate-200 block truncate">
                   {{ selectedEndpoint.last_failure_at ? formatDate(selectedEndpoint.last_failure_at) : 'Aucun échec récent' }}
                 </span>
               </div>
 
-              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+              <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
                 <span class="text-slate-400 block text-[11px]">Prochaine sonde de test (Probe) :</span>
-                <span class="font-mono text-slate-200">
+                <span class="font-mono text-slate-200 block truncate">
                   {{ selectedEndpoint.next_probe_at ? formatDate(selectedEndpoint.next_probe_at) : 'Non applicable (Circuit normal)' }}
                 </span>
               </div>
@@ -302,9 +302,10 @@
                 color="amber"
                 variant="solid"
                 size="sm"
+                class="w-full sm:w-auto"
                 @click="handleResetCircuitFromModal(selectedEndpoint.id)"
               >
-                Forcer la fermeture immédiate du coupe-circuit (Position CLOSED)
+                Forcer la fermeture du coupe-circuit (Position CLOSED)
               </UButton>
             </div>
           </div>
@@ -329,13 +330,13 @@
         </div>
 
         <!-- Pied de Modal : Actions rapides -->
-        <div class="flex items-center justify-between pt-4 border-t border-slate-800">
-          <NuxtLink :to="`/events?endpoint_id=${selectedEndpoint.id}`" class="text-xs text-teal-400 hover:text-teal-300 flex items-center gap-1.5 font-medium transition">
-            <UIcon name="i-heroicons-queue-list" class="w-4 h-4" />
-            Voir les événements de cette destination
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
+          <NuxtLink :to="`/events?endpoint_id=${selectedEndpoint.id}`" class="text-xs text-teal-400 hover:text-teal-300 flex items-center gap-1.5 font-medium transition truncate">
+            <UIcon name="i-heroicons-queue-list" class="w-4 h-4 shrink-0" />
+            <span>Voir les événements de cette destination</span>
           </NuxtLink>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center justify-end gap-2 shrink-0">
             <UButton
               :color="selectedEndpoint.is_active ? 'amber' : 'emerald'"
               variant="outline"
@@ -343,9 +344,9 @@
               :loading="togglingActive"
               @click="handleToggleActive(selectedEndpoint)"
             >
-              {{ selectedEndpoint.is_active ? 'Désactiver le endpoint' : 'Activer le endpoint' }}
+              {{ selectedEndpoint.is_active ? 'Désactiver' : 'Activer' }}
             </UButton>
-            <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+            <UButton color="gray" size="sm" class="shrink-0" @click="showDetailsModal = false">Fermer</UButton>
           </div>
         </div>
       </div>

@@ -206,7 +206,7 @@
     </div>
 
     <!-- Modal Détails JSON d'Audit -->
-    <UModal v-model="showDetailsModal">
+    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
       <div v-if="selectedLog" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <div>
@@ -222,17 +222,17 @@
         </div>
 
         <!-- Contexte Cible & Réseau -->
-        <div class="grid grid-cols-2 gap-3 text-xs bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+          <div class="min-w-0">
             <span class="text-slate-400 block text-[11px]">Cible de l'action :</span>
-            <span class="font-mono text-emerald-400 uppercase font-semibold text-xs">{{ selectedLog.target_type }}</span>
-            <span v-if="selectedLog.target_id" class="text-slate-300 font-mono block text-xs truncate mt-0.5" :title="selectedLog.target_id">
+            <span class="font-mono text-emerald-400 uppercase font-semibold text-xs truncate block">{{ selectedLog.target_type }}</span>
+            <span v-if="selectedLog.target_id" class="text-slate-300 font-mono block text-xs truncate mt-0.5 select-all" :title="selectedLog.target_id">
               {{ selectedLog.target_id }}
             </span>
           </div>
-          <div>
+          <div class="min-w-0">
             <span class="text-slate-400 block text-[11px]">Origine réseau :</span>
-            <span class="font-mono text-slate-200 text-xs">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
+            <span class="font-mono text-slate-200 text-xs block truncate">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
             <span v-if="selectedLog.user_agent" class="text-slate-400 text-[11px] block truncate mt-0.5" :title="selectedLog.user_agent">
               {{ selectedLog.user_agent }}
             </span>

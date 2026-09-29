@@ -120,7 +120,7 @@
     </div>
 
     <!-- Modal Création de Schedule avec Générateur Visuel de Fréquence -->
-    <UModal v-model="showCreateModal" :ui="{ width: 'max-w-xl' }">
+    <UModal v-model="showCreateModal" :ui="{ width: 'max-w-2xl' }">
       <div class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -236,12 +236,12 @@
             </div>
 
             <!-- Aperçu humain et badge Cron -->
-            <div class="mt-3 p-3.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-xs">
+            <div class="mt-3 p-3.5 rounded-lg bg-slate-900 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div class="flex items-center gap-2 text-slate-200">
                 <UIcon name="i-heroicons-information-circle" class="w-4 h-4 text-teal-400 flex-shrink-0" />
                 <span class="font-medium">{{ humanDescription }}</span>
               </div>
-              <div class="font-mono text-teal-300 font-bold bg-slate-950 px-2.5 py-1 rounded border border-slate-800 text-xs">
+              <div class="font-mono text-teal-300 font-bold bg-slate-950 px-2.5 py-1 rounded border border-slate-800 text-xs shrink-0 self-start sm:self-auto">
                 {{ form.cronExpression }}
               </div>
             </div>
@@ -265,7 +265,7 @@
     </UModal>
 
     <!-- Modal d'Inspection Approfondie du Schedule -->
-    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-2xl' }">
+    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
       <div v-if="selectedSchedule" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-6">
         <!-- En-tête Modal -->
         <div class="flex items-start justify-between border-b border-slate-800 pb-4">
@@ -300,32 +300,32 @@
 
         <!-- Informations Clés de la Tâche -->
         <div class="space-y-4 text-xs">
-          <div class="grid grid-cols-2 gap-3">
-            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
               <span class="text-slate-400 block text-[11px]">Destination cible :</span>
-              <span class="font-semibold text-white block mt-0.5">{{ selectedSchedule.endpoint_name }}</span>
-              <span class="font-mono text-slate-400 text-[11px] block truncate mt-0.5">{{ selectedSchedule.endpoint_url }}</span>
+              <span class="font-semibold text-white block mt-0.5 truncate">{{ selectedSchedule.endpoint_name }}</span>
+              <span class="font-mono text-slate-400 text-[11px] block truncate mt-0.5" :title="selectedSchedule.endpoint_url">{{ selectedSchedule.endpoint_url }}</span>
             </div>
 
-            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
               <span class="text-slate-400 block text-[11px]">Type d'événement déclenché :</span>
-              <span class="font-mono font-semibold text-emerald-400 block mt-0.5">{{ selectedSchedule.event_type }}</span>
+              <span class="font-mono font-semibold text-emerald-400 block mt-0.5 truncate">{{ selectedSchedule.event_type }}</span>
               <span class="text-slate-400 text-[11px] block mt-0.5">Injecté dans la file d'attente à chaque cycle</span>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
               <span class="text-slate-400 block text-[11px]">Prochaine exécution planifiée :</span>
-              <span class="font-mono font-bold text-teal-300 block mt-0.5">
+              <span class="font-mono font-bold text-teal-300 block mt-0.5 truncate">
                 {{ selectedSchedule.next_run_at ? formatDate(selectedSchedule.next_run_at) : 'Calcul en cours...' }}
               </span>
-              <span class="text-slate-400 text-[11px] block mt-0.5">{{ humanizeCron(selectedSchedule.cron_expression) }}</span>
+              <span class="text-slate-400 text-[11px] block mt-0.5 truncate">{{ humanizeCron(selectedSchedule.cron_expression) }}</span>
             </div>
 
-            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800">
+            <div class="p-3 bg-slate-900/60 rounded-lg border border-slate-800 min-w-0">
               <span class="text-slate-400 block text-[11px]">Dernière exécution réussie :</span>
-              <span class="font-mono text-slate-200 block mt-0.5">
+              <span class="font-mono text-slate-200 block mt-0.5 truncate">
                 {{ selectedSchedule.last_run_at ? formatDate(selectedSchedule.last_run_at) : 'Aucun déclenchement pour l\'instant' }}
               </span>
               <span class="text-slate-400 text-[11px] block mt-0.5">Statut : {{ selectedSchedule.is_active ? 'En écoute active' : 'Planification arrêtée' }}</span>
@@ -352,7 +352,7 @@
         </div>
 
         <!-- Pied de Modal : Actions -->
-        <div class="flex items-center justify-between pt-4 border-t border-slate-800">
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
           <UButton
             icon="i-heroicons-bolt"
             color="emerald"
@@ -362,10 +362,10 @@
             title="Injecte immédiatement un événement avec ce payload sans attendre l'heure cron"
             @click="handleTriggerNow(selectedSchedule)"
           >
-            Déclencher manuellement maintenant
+            Déclencher maintenant
           </UButton>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center justify-end gap-2 shrink-0">
             <UButton
               :color="selectedSchedule.is_active ? 'amber' : 'emerald'"
               variant="outline"
@@ -373,9 +373,9 @@
               :loading="togglingActive"
               @click="handleToggleActive(selectedSchedule)"
             >
-              {{ selectedSchedule.is_active ? 'Suspendre la tâche' : 'Activer la tâche' }}
+              {{ selectedSchedule.is_active ? 'Suspendre' : 'Activer' }}
             </UButton>
-            <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+            <UButton color="gray" size="sm" class="shrink-0" @click="showDetailsModal = false">Fermer</UButton>
           </div>
         </div>
       </div>
