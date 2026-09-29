@@ -22,7 +22,9 @@ export type AuditAction =
   | 'SCHEDULE_DELETED'
   | 'SCHEDULE_TOGGLED'
   | 'API_KEY_CREATED'
-  | 'API_KEY_REVOKED';
+  | 'API_KEY_REVOKED'
+  | 'API_KEY_REACTIVATED'
+  | 'API_KEY_DELETED';
 
 export type AuditTargetType =
   | 'user'

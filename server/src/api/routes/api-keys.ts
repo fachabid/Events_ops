@@ -40,6 +40,12 @@ export async function apiKeyRoutes(fastify: FastifyInstance) {
       });
     }
 
+    if (request.user?.role === 'VIEWER') {
+      return reply.status(403).send({
+        error: { code: 'FORBIDDEN', message: 'Action non autorisée pour votre profil utilisateur.' },
+      });
+    }
+
     const { name, permissions } = parseResult.data;
     const generated = AuthService.generateApiKey(name, permissions);
 
@@ -68,18 +74,91 @@ export async function apiKeyRoutes(fastify: FastifyInstance) {
     });
 
     return reply.status(201).send({
-      api_key: createdRecord,
+      api_key: {
+        ...createdRecord,
+        raw_key: generated.rawKey,
+      },
       raw_key: generated.rawKey, // Ne sera plus jamais accessible par la suite !
       warning: "Copiez cette clé maintenant. Pour des raisons de sécurité, elle ne sera plus jamais réaffichée.",
     });
   });
 
   /**
-   * DELETE /api/v1/api-keys/:id
-   * Révoque une clé d'API.
+   * PATCH /api/v1/api-keys/:id/reactivate
+   * Réactive une clé d'API précédemment révoquée.
    */
-  fastify.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  fastify.patch<{ Params: { id: string } }>('/:id/reactivate', async (request, reply) => {
+    if (request.user?.role === 'VIEWER') {
+      return reply.status(403).send({
+        error: { code: 'FORBIDDEN', message: 'Action non autorisée pour votre profil utilisateur.' },
+      });
+    }
+
     const { id } = request.params;
+    const res = await query(
+      `UPDATE api_keys SET is_active = TRUE, updated_at = NOW() WHERE id = $1 RETURNING id, name`,
+      [id]
+    );
+
+    if (res.rows.length === 0) {
+      return reply.status(404).send({
+        error: { code: 'NOT_FOUND', message: "Clé d'API introuvable." },
+      });
+    }
+
+    await AuditService.log({
+      userId: request.user?.id,
+      action: 'API_KEY_REACTIVATED',
+      targetType: 'api_key',
+      targetId: id,
+      details: { name: res.rows[0].name },
+      ipAddress: request.ip,
+      userAgent: request.headers['user-agent'] || null,
+    });
+
+    return reply.send({ message: "Clé d'API réactivée avec succès." });
+  });
+
+  /**
+   * DELETE /api/v1/api-keys/:id
+   * Révoque une clé d'API (ou la supprime définitivement si ?permanent=true).
+   */
+  fastify.delete<{ Params: { id: string }; Querystring: { permanent?: string } }>('/:id', async (request, reply) => {
+    if (request.user?.role === 'VIEWER') {
+      return reply.status(403).send({
+        error: { code: 'FORBIDDEN', message: 'Action non autorisée pour votre profil utilisateur.' },
+      });
+    }
+
+    const { id } = request.params;
+    const isPermanent = request.query.permanent === 'true';
+
+    if (isPermanent) {
+      if (request.user?.role !== 'ADMIN') {
+        return reply.status(403).send({
+          error: { code: 'FORBIDDEN', message: "Seul un administrateur peut supprimer définitivement une clé d'API." },
+        });
+      }
+
+      const res = await query(`DELETE FROM api_keys WHERE id = $1 RETURNING id, name`, [id]);
+      if (res.rows.length === 0) {
+        return reply.status(404).send({
+          error: { code: 'NOT_FOUND', message: "Clé d'API introuvable." },
+        });
+      }
+
+      await AuditService.log({
+        userId: request.user?.id,
+        action: 'API_KEY_DELETED',
+        targetType: 'api_key',
+        targetId: id,
+        details: { name: res.rows[0].name, permanent: true },
+        ipAddress: request.ip,
+        userAgent: request.headers['user-agent'] || null,
+      });
+
+      return reply.send({ message: "Clé d'API supprimée définitivement." });
+    }
 
     const res = await query(
       `UPDATE api_keys SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id, name`,

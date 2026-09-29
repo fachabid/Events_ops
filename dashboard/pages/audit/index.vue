@@ -76,6 +76,8 @@
             <optgroup label="Clés d'API Machine">
               <option value="API_KEY_CREATED">Génération de Clé d'API</option>
               <option value="API_KEY_REVOKED">Révocation de Clé d'API</option>
+              <option value="API_KEY_REACTIVATED">Réactivation de Clé d'API</option>
+              <option value="API_KEY_DELETED">Suppression définitive de Clé d'API</option>
             </optgroup>
           </select>
         </div>
