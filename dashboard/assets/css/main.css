@@ -3,18 +3,64 @@
 @tailwind utilities;
 
 :root {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
 }
 
 body {
-  background-color: #090d16;
-  color: #f1f5f9;
+  background-color: #0b0f19;
+  color: #e2e8f0;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 code, pre, .font-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Surfaces étagées avec contraste élevé */
+.bg-surface-base {
+  background-color: #0b0f19;
+}
+
+.bg-surface-card {
+  background-color: #111827;
+}
+
+.bg-surface-elevated {
+  background-color: #172033;
+}
+
+.border-subtle {
+  border-color: #1e293b;
+}
+
+.border-default {
+  border-color: #334155;
+}
+
+/* Typographie haute lisibilité (Conforme WCAG AA / AAA) */
+.text-high-contrast {
+  color: #f8fafc;
+}
+
+.text-body {
+  color: #cbd5e1;
+}
+
+.text-muted {
+  color: #94a3b8;
+}
+
+/* Sélecteurs stylisés sans flèche brute du navigateur */
+.select-custom {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25em 1.25em;
+  padding-right: 2.5rem;
 }
 
 /* Scrollbar élégante pour dark mode */
@@ -24,7 +70,7 @@ code, pre, .font-mono {
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #0b0f19;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -34,20 +80,4 @@ code, pre, .font-mono {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
-}
-
-/* Animations de pulsation pour indicateurs temps réel */
-@keyframes live-pulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.4;
-    transform: scale(0.95);
-  }
-}
-
-.animate-live-pulse {
-  animation: live-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }

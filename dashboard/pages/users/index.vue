@@ -4,7 +4,7 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-white tracking-tight">Utilisateurs & Équipe</h1>
-        <p class="text-xs text-slate-400 mt-1">
+        <p class="text-sm text-slate-300 mt-1">
           Contrôle des accès basés sur les rôles (RBAC) pour les ingénieurs DevOps et opérateurs
         </p>
       </div>
@@ -15,6 +15,7 @@
           color="gray"
           variant="outline"
           size="sm"
+          class="text-slate-300 hover:text-white border-slate-700"
           :loading="loading"
           @click="fetchUsers"
         >
@@ -34,53 +35,53 @@
 
     <!-- Statistiques rapides RBAC -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
-        <div class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Total Équipe</div>
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
+        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Équipe</div>
         <div class="text-2xl font-bold text-white mt-1">{{ users.length }}</div>
       </div>
-      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
-        <div class="text-[11px] font-mono text-purple-400 uppercase tracking-wider">Administrateurs</div>
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
+        <div class="text-xs font-semibold text-purple-400 uppercase tracking-wider">Administrateurs</div>
         <div class="text-2xl font-bold text-purple-400 mt-1">{{ adminCount }}</div>
       </div>
-      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
-        <div class="text-[11px] font-mono text-emerald-400 uppercase tracking-wider">Opérateurs</div>
-        <div class="text-2xl font-bold text-emerald-400 mt-1">{{ operatorCount }}</div>
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
+        <div class="text-xs font-semibold text-teal-400 uppercase tracking-wider">Opérateurs</div>
+        <div class="text-2xl font-bold text-teal-400 mt-1">{{ operatorCount }}</div>
       </div>
-      <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl p-4">
-        <div class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Comptes Actifs</div>
+      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
+        <div class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Comptes Actifs</div>
         <div class="text-2xl font-bold text-emerald-400 mt-1">{{ activeCount }}</div>
       </div>
     </div>
 
     <!-- Tableau des Utilisateurs -->
-    <div class="bg-[#0d121f] border border-slate-800/80 rounded-xl overflow-hidden shadow-sm">
-      <div v-if="loading" class="p-12 text-center text-xs text-slate-500 font-mono">
+    <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <div v-if="loading" class="p-12 text-center text-xs text-slate-400 font-mono">
         Chargement des membres de l'équipe...
       </div>
-      <div v-else-if="users.length === 0" class="p-12 text-center text-xs text-slate-500">
+      <div v-else-if="users.length === 0" class="p-12 text-center text-xs text-slate-400">
         Aucun utilisateur trouvé.
       </div>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-xs">
-          <thead class="bg-slate-900/60 text-slate-400 border-b border-slate-800 uppercase font-mono text-[10px] tracking-wider">
+          <thead class="bg-slate-900/80 text-slate-300 border-b border-slate-800 uppercase font-mono text-xs tracking-wider">
             <tr>
-              <th class="py-3 px-4">Utilisateur</th>
-              <th class="py-3 px-4">Rôle</th>
-              <th class="py-3 px-4">Statut</th>
-              <th class="py-3 px-4">Dernière Connexion</th>
-              <th class="py-3 px-4">Créé le</th>
-              <th class="py-3 px-4 text-right">Actions</th>
+              <th class="py-3.5 px-4 font-semibold">Utilisateur</th>
+              <th class="py-3.5 px-4 font-semibold">Rôle</th>
+              <th class="py-3.5 px-4 font-semibold">Statut</th>
+              <th class="py-3.5 px-4 font-semibold">Dernière Connexion</th>
+              <th class="py-3.5 px-4 font-semibold">Créé le</th>
+              <th class="py-3.5 px-4 text-right font-semibold">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/60 font-sans">
+          <tbody class="divide-y divide-slate-800/80 font-sans">
             <tr
               v-for="u in users"
               :key="u.id"
-              class="hover:bg-slate-800/30 transition"
+              class="hover:bg-slate-800/40 transition"
               :class="{ 'opacity-60': !u.is_active }"
             >
               <!-- Nom & Email -->
-              <td class="py-3 px-4">
+              <td class="py-3.5 px-4">
                 <div class="flex items-center gap-3">
                   <div
                     class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono border"
@@ -91,55 +92,56 @@
                   <div>
                     <div class="font-semibold text-white flex items-center gap-2">
                       {{ u.name }}
-                      <span v-if="u.id === currentUser?.id" class="text-[9px] uppercase px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                      <span v-if="u.id === currentUser?.id" class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300 border border-teal-500/20 font-mono">
                         Vous
                       </span>
                     </div>
-                    <div class="text-[11px] text-slate-400 font-mono">{{ u.email }}</div>
+                    <div class="text-xs text-slate-400 font-mono mt-0.5">{{ u.email }}</div>
                   </div>
                 </div>
               </td>
 
               <!-- Rôle -->
-              <td class="py-3 px-4">
+              <td class="py-3.5 px-4">
                 <UBadge
                   :color="getRoleColor(u.role)"
                   variant="subtle"
                   size="xs"
-                  class="font-mono text-[10px]"
+                  class="font-mono text-[11px] font-semibold"
                 >
                   {{ u.role }}
                 </UBadge>
               </td>
 
               <!-- Statut -->
-              <td class="py-3 px-4">
+              <td class="py-3.5 px-4">
                 <UBadge
                   :color="u.is_active ? 'emerald' : 'rose'"
                   variant="subtle"
                   size="xs"
+                  class="font-semibold"
                 >
                   {{ u.is_active ? 'ACTIF' : 'DÉSACTIVÉ' }}
                 </UBadge>
               </td>
 
               <!-- Dernière Connexion -->
-              <td class="py-3 px-4 font-mono text-slate-400 text-[11px]">
+              <td class="py-3.5 px-4 font-mono text-slate-300 text-xs">
                 {{ u.last_login_at ? formatDate(u.last_login_at) : 'Jamais connecté' }}
               </td>
 
               <!-- Date de Création -->
-              <td class="py-3 px-4 font-mono text-slate-500 text-[11px]">
+              <td class="py-3.5 px-4 font-mono text-slate-400 text-xs">
                 {{ formatDate(u.created_at) }}
               </td>
 
               <!-- Actions -->
-              <td class="py-3 px-4 text-right">
+              <td class="py-3.5 px-4 text-right">
                 <div class="flex items-center justify-end gap-1.5">
                   <!-- Voir l'audit de cet utilisateur -->
                   <NuxtLink
                     :to="`/audit?userId=${u.id}`"
-                    class="p-1 rounded text-slate-400 hover:text-emerald-400 hover:bg-slate-800 transition"
+                    class="p-1 rounded text-slate-400 hover:text-teal-300 hover:bg-slate-800 transition"
                     title="Consulter l'historique d'activités"
                   >
                     <UIcon name="i-heroicons-shield-check" class="w-4 h-4" />
@@ -152,6 +154,7 @@
                       color="gray"
                       variant="ghost"
                       size="xs"
+                      class="text-slate-400 hover:text-white"
                       title="Modifier rôle et statut"
                       @click="openEditModal(u)"
                     />
@@ -162,6 +165,7 @@
                       color="gray"
                       variant="ghost"
                       size="xs"
+                      class="text-slate-400 hover:text-white"
                       title="Réinitialiser le mot de passe"
                       @click="openResetPasswordModal(u)"
                     />
@@ -173,6 +177,7 @@
                       color="red"
                       variant="ghost"
                       size="xs"
+                      class="text-rose-400 hover:text-rose-300"
                       title="Supprimer l'utilisateur"
                       @click="handleDelete(u)"
                     />
@@ -187,10 +192,10 @@
 
     <!-- Modal Création Utilisateur -->
     <UModal v-model="showCreateModal">
-      <div class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+      <div class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <UIcon name="i-heroicons-user-plus" class="w-4 h-4 text-emerald-400" />
+            <UIcon name="i-heroicons-user-plus" class="w-4 h-4 text-teal-400" />
             Créer un Nouvel Utilisateur
           </h3>
           <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showCreateModal = false" />
@@ -198,17 +203,17 @@
 
         <form @submit.prevent="handleCreateUser" class="space-y-4 text-xs">
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Nom complet de l'opérateur</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Nom complet de l'opérateur</label>
             <UInput v-model="createForm.name" placeholder="ex: Sarah Connor" size="sm" required />
           </div>
 
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Adresse Email professionnelle</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Adresse Email professionnelle</label>
             <UInput v-model="createForm.email" type="email" placeholder="sarah@eventops.internal" size="sm" required />
           </div>
 
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Mot de passe temporaire</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Mot de passe temporaire</label>
             <UInput
               v-model="createForm.password"
               :type="showCreatePassword ? 'text' : 'password'"
@@ -226,7 +231,7 @@
                   :icon="showCreatePassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
                   :padded="false"
                   tabindex="-1"
-                  class="text-slate-400 hover:text-emerald-400 transition"
+                  class="text-slate-400 hover:text-white transition"
                   title="Afficher ou masquer le mot de passe"
                   @click="showCreatePassword = !showCreatePassword"
                 />
@@ -235,12 +240,12 @@
           </div>
 
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Rôle & Permissions RBAC</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Rôle & Permissions RBAC</label>
             <select
               v-model="createForm.role"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              class="select-custom w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:border-teal-500 focus:outline-none"
             >
-              <option value="OPERATOR">OPERATOR - Rejeux DLQ, endpoints, tâches cron</option>
+              <option value="OPERATOR">OPERATOR - Rejeux DLQ, destinations, tâches cron</option>
               <option value="ADMIN">ADMIN - Contrôle total, gestion utilisateurs, clés d'API</option>
               <option value="VIEWER">VIEWER - Consultation uniquement (lecture seule)</option>
             </select>
@@ -256,10 +261,10 @@
 
     <!-- Modal Édition Rôle / Statut -->
     <UModal v-model="showEditModal">
-      <div v-if="editingUser" class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+      <div v-if="editingUser" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-emerald-400" />
+            <UIcon name="i-heroicons-pencil-square" class="w-4 h-4 text-teal-400" />
             Modifier l'accès : {{ editingUser.name }}
           </h3>
           <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showEditModal = false" />
@@ -267,33 +272,33 @@
 
         <form @submit.prevent="handleUpdateUser" class="space-y-4 text-xs">
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Nom</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Nom</label>
             <UInput v-model="editForm.name" size="sm" required />
           </div>
 
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Rôle RBAC</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Rôle RBAC</label>
             <select
               v-model="editForm.role"
               :disabled="editingUser.id === currentUser?.id"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+              class="select-custom w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:border-teal-500 focus:outline-none disabled:opacity-50"
             >
-              <option value="OPERATOR">OPERATOR - Rejeux DLQ, endpoints, tâches cron</option>
+              <option value="OPERATOR">OPERATOR - Rejeux DLQ, destinations, tâches cron</option>
               <option value="ADMIN">ADMIN - Contrôle total</option>
               <option value="VIEWER">VIEWER - Consultation seule</option>
             </select>
-            <p v-if="editingUser.id === currentUser?.id" class="text-[11px] text-amber-400 mt-1">
+            <p v-if="editingUser.id === currentUser?.id" class="text-xs text-amber-300 mt-1">
               Vous ne pouvez pas modifier votre propre rôle d'administrateur.
             </p>
           </div>
 
           <div class="pt-2">
-            <label class="flex items-center gap-2.5 cursor-pointer">
+            <label class="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 v-model="editForm.is_active"
                 :disabled="editingUser.id === currentUser?.id"
-                class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-emerald-500"
+                class="rounded bg-slate-900 border-slate-700 text-teal-500 focus:ring-teal-500"
               />
               <span class="text-slate-300 font-medium">Compte Actif (Autoriser les connexions)</span>
             </label>
@@ -309,22 +314,22 @@
 
     <!-- Modal Réinitialisation Mot de Passe -->
     <UModal v-model="showResetPasswordModal">
-      <div v-if="resetPasswordUser" class="p-6 bg-[#0d121f] text-slate-100 rounded-xl space-y-5">
+      <div v-if="resetPasswordUser" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-5">
         <div class="flex items-center justify-between border-b border-slate-800 pb-3">
           <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <UIcon name="i-heroicons-key" class="w-4 h-4 text-emerald-400" />
+            <UIcon name="i-heroicons-key" class="w-4 h-4 text-teal-400" />
             Réinitialiser le Mot de Passe
           </h3>
           <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showResetPasswordModal = false" />
         </div>
 
         <form @submit.prevent="handleResetPassword" class="space-y-4 text-xs">
-          <p class="text-slate-400">
+          <p class="text-slate-300">
             Définir un nouveau mot de passe pour <strong class="text-white">{{ resetPasswordUser.name }}</strong> ({{ resetPasswordUser.email }}).
           </p>
 
           <div>
-            <label class="block text-slate-300 mb-1 font-medium">Nouveau mot de passe</label>
+            <label class="block text-slate-300 mb-1.5 font-medium">Nouveau mot de passe</label>
             <UInput
               v-model="newPassword"
               :type="showResetPassword ? 'text' : 'password'"
@@ -342,7 +347,7 @@
                   :icon="showResetPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
                   :padded="false"
                   tabindex="-1"
-                  class="text-slate-400 hover:text-emerald-400 transition"
+                  class="text-slate-400 hover:text-white transition"
                   title="Afficher ou masquer le mot de passe"
                   @click="showResetPassword = !showResetPassword"
                 />
@@ -540,7 +545,7 @@ const getRoleColor = (role: string) => {
     case 'ADMIN':
       return 'purple';
     case 'OPERATOR':
-      return 'emerald';
+      return 'teal';
     case 'VIEWER':
       return 'gray';
     default:
@@ -551,13 +556,13 @@ const getRoleColor = (role: string) => {
 const getUserAvatarClass = (role: string) => {
   switch (role) {
     case 'ADMIN':
-      return 'bg-purple-950/60 text-purple-400 border-purple-800/80';
+      return 'bg-purple-950 text-purple-300 border-purple-700';
     case 'OPERATOR':
-      return 'bg-emerald-950/60 text-emerald-400 border-emerald-800/80';
+      return 'bg-teal-950 text-teal-300 border-teal-700';
     case 'VIEWER':
-      return 'bg-slate-900 text-slate-400 border-slate-700';
+      return 'bg-slate-800 text-slate-300 border-slate-700';
     default:
-      return 'bg-slate-900 text-slate-400 border-slate-700';
+      return 'bg-slate-800 text-slate-300 border-slate-700';
   }
 };
 
