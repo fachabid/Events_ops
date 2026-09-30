@@ -194,7 +194,9 @@ export async function eventRoutes(fastify: FastifyInstance) {
 
     const attemptsSql = `
       SELECT id, attempt_number, response_status, response_headers,
-             response_body_snippet, error_message, latency_ms, attempted_at
+             response_body_snippet, error_message, latency_ms,
+             attempted_at,
+             COALESCE(created_at, attempted_at) as created_at
       FROM delivery_attempts
       WHERE event_id = $1
       ORDER BY attempt_number ASC

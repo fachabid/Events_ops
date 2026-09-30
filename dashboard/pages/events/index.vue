@@ -289,7 +289,7 @@
                   <span class="text-slate-600">•</span>
                   <span class="text-cyan-400">{{ att.latency_ms }} ms</span>
                 </div>
-                <span class="text-xs text-slate-400 font-mono">{{ formatDate(att.created_at) }}</span>
+                <span class="text-xs text-slate-400 font-mono">{{ formatDate(att.created_at || att.attempted_at) }}</span>
               </div>
 
               <div v-if="att.error_message" class="text-rose-300 bg-rose-950/30 border border-rose-800/40 p-3 rounded font-mono text-xs">
@@ -448,7 +448,9 @@ const getStatusColor = (status: string) => {
 };
 
 const formatDate = (isoStr: string) => {
+  if (!isoStr) return '-';
   const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '-';
   return d.toLocaleString('fr-FR', {
     day: '2-digit',
     month: '2-digit',

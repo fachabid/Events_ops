@@ -794,7 +794,9 @@ print("Réponse:", response.json())`;
 });
 
 const formatDate = (isoStr: string) => {
+  if (!isoStr) return '-';
   const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return '-';
   return d.toLocaleString('fr-FR', {
     day: '2-digit',
     month: '2-digit',

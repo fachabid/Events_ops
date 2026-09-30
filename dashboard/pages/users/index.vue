@@ -772,7 +772,10 @@ const copyText = async (text: string, msg: string) => {
 };
 
 const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleString('fr-FR', {
+  if (!dateStr) return '-';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '-';
+  return d.toLocaleString('fr-FR', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

@@ -130,6 +130,16 @@ export async function validateUrlSafety(urlStr: string): Promise<UrlSafetyResult
     return { isSafe: true, resolvedIps: [hostname] };
   }
 
+  // Autoriser spécifiquement le mock receiver local (port 4000) hors production
+  const isLocalMock =
+    (hostname.toLowerCase() === 'localhost' || hostname.toLowerCase().endsWith('.localhost') || hostname === '127.0.0.1') &&
+    parsed.port === '4000' &&
+    process.env.NODE_ENV !== 'production';
+
+  if (isLocalMock) {
+    return { isSafe: true, resolvedIps: ['127.0.0.1'] };
+  }
+
   // Interdire explicitement localhost
   if (hostname.toLowerCase() === 'localhost' || hostname.toLowerCase().endsWith('.localhost')) {
     return {
