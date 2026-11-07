@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool, query } from './client.js';
@@ -18,7 +19,23 @@ async function runMigrations() {
     );
   `);
 
-  const migrationsDir = path.join(__dirname, 'migrations');
+  // Résolution multi-chemins robuste (compatible tsx dev, dist/ compilé et docker)
+  const candidateDirs = [
+    path.join(__dirname, 'migrations'),
+    path.join(__dirname, '../../src/db/migrations'),
+    path.join(process.cwd(), 'src/db/migrations'),
+    path.join(process.cwd(), 'server/src/db/migrations'),
+    path.join(process.cwd(), 'dist/db/migrations'),
+    path.join(process.cwd(), 'server/dist/db/migrations'),
+  ];
+
+  const migrationsDir = candidateDirs.find((dir) => fsSync.existsSync(dir));
+  if (!migrationsDir) {
+    throw new Error(
+      `[Migration] Répertoire de migrations introuvable. Chemins testés : ${candidateDirs.join(', ')}`
+    );
+  }
+
   const files = (await fs.readdir(migrationsDir))
     .filter((f) => f.endsWith('.sql'))
     .sort();

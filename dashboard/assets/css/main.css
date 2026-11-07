@@ -3,81 +3,110 @@
 @tailwind utilities;
 
 :root {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
 }
 
 body {
-  background-color: #0b0f19;
-  color: #e2e8f0;
+  background-color: #08090d;
+  color: #f0f6fc;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code, pre, .font-mono {
+/* Typographie technique & Tabular Numbers pour alignement parfait */
+code, pre, .font-mono, [data-mono] {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Surfaces étagées avec contraste élevé */
-.bg-surface-base {
-  background-color: #0b0f19;
+/* Tokens de Surfaces Étagées Obsidian/Zinc */
+.bg-canvas {
+  background-color: #08090d;
 }
 
-.bg-surface-card {
-  background-color: #111827;
+.bg-surface {
+  background-color: #0d1117;
 }
 
 .bg-surface-elevated {
-  background-color: #172033;
+  background-color: #161b22;
+}
+
+.bg-surface-hover {
+  background-color: #1f242c;
 }
 
 .border-subtle {
-  border-color: #1e293b;
+  border-color: #21262d;
 }
 
-.border-default {
-  border-color: #334155;
+.border-strong {
+  border-color: #30363d;
 }
 
-/* Typographie haute lisibilité (Conforme WCAG AA / AAA) */
-.text-high-contrast {
-  color: #f8fafc;
+/* Typographie & Niveaux de contraste WCAG AAA */
+.text-primary {
+  color: #f0f6fc;
 }
 
-.text-body {
-  color: #cbd5e1;
+.text-secondary {
+  color: #8b949e;
 }
 
-.text-muted {
-  color: #94a3b8;
+.text-tertiary {
+  color: #6e7681;
 }
 
-/* Sélecteurs stylisés sans flèche brute du navigateur */
-.select-custom {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-  background-position: right 0.75rem center;
-  background-repeat: no-repeat;
-  background-size: 1.25em 1.25em;
-  padding-right: 2.5rem;
+/* Micro-indicateurs télémétriques */
+.pulse-indicator {
+  position: relative;
+  display: inline-flex;
 }
 
-/* Scrollbar élégante pour dark mode */
+.pulse-indicator::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background-color: inherit;
+  opacity: 0.4;
+  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.5; }
+  50% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(0.95); opacity: 0; }
+}
+
+/* Scrollbars d'ingénierie ultra-fines (4px) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0f19;
+  background: #08090d;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 9999px;
+  background: #21262d;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #30363d;
+}
+
+/* Stylisation nette pour les tableaux de données haute densité */
+.data-table-cell {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  font-size: 0.75rem;
+  border-bottom: 1px solid #21262d;
 }

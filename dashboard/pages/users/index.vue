@@ -1,60 +1,59 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">Utilisateurs & Équipe</h1>
-        <p class="text-sm text-slate-300 mt-1">
-          Contrôle des accès basés sur les rôles (RBAC) pour les ingénieurs DevOps et opérateurs
-        </p>
+        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
+          Opérateurs & Rôles
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+            RBAC
+          </span>
+        </h1>
+        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Gestion des identités opérateurs, privilèges (ADMIN, OPERATOR, VIEWER) et sessions</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <UButton
-          icon="i-heroicons-arrow-path"
-          color="gray"
-          variant="outline"
-          size="sm"
-          class="text-slate-300 hover:text-white border-slate-700"
-          :loading="loading"
+      <div class="flex items-center gap-2">
+        <button
           @click="fetchUsers"
+          :disabled="loading"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
-          Actualiser
-        </UButton>
-        <UButton
+          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
+          <span>ACTUALISER</span>
+        </button>
+        <button
           v-if="currentUser?.role === 'ADMIN'"
-          icon="i-heroicons-user-plus"
-          color="emerald"
-          size="sm"
           @click="openCreateModal"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
         >
-          Nouvel Utilisateur
-        </UButton>
+          <UIcon name="i-heroicons-user-plus" class="w-3.5 h-3.5" />
+          <span>NOUVEL OPÉRATEUR</span>
+        </button>
       </div>
     </div>
 
-    <!-- Statistiques rapides RBAC -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
-        <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Équipe</div>
-        <div class="text-2xl font-bold text-white mt-1">{{ users.length }}</div>
+    <!-- Bandeau Statistique RBAC Unifié -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg divide-y md:divide-y-0 md:divide-x divide-[#21262d] grid grid-cols-2 md:grid-cols-4 font-mono shadow-sm">
+      <div class="p-3.5">
+        <div class="text-[10px] uppercase tracking-wider text-[#6e7681]">Total Équipe</div>
+        <div class="text-xl font-bold text-[#f0f6fc] mt-1 tabular-nums">{{ users.length }}</div>
       </div>
-      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
-        <div class="text-xs font-semibold text-purple-400 uppercase tracking-wider">Administrateurs</div>
-        <div class="text-2xl font-bold text-purple-400 mt-1">{{ adminCount }}</div>
+      <div class="p-3.5">
+        <div class="text-[10px] uppercase tracking-wider text-purple-400">Administrateurs</div>
+        <div class="text-xl font-bold text-purple-400 mt-1 tabular-nums">{{ adminCount }}</div>
       </div>
-      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
-        <div class="text-xs font-semibold text-teal-400 uppercase tracking-wider">Opérateurs</div>
-        <div class="text-2xl font-bold text-teal-400 mt-1">{{ operatorCount }}</div>
+      <div class="p-3.5">
+        <div class="text-[10px] uppercase tracking-wider text-sky-400">Opérateurs</div>
+        <div class="text-xl font-bold text-sky-400 mt-1 tabular-nums">{{ operatorCount }}</div>
       </div>
-      <div class="bg-[#111827] border border-slate-800 rounded-xl p-4">
-        <div class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Comptes Actifs</div>
-        <div class="text-2xl font-bold text-emerald-400 mt-1">{{ activeCount }}</div>
+      <div class="p-3.5">
+        <div class="text-[10px] uppercase tracking-wider text-emerald-400">Comptes Actifs</div>
+        <div class="text-xl font-bold text-emerald-400 mt-1 tabular-nums">{{ activeCount }}</div>
       </div>
     </div>
 
     <!-- Tableau des Utilisateurs -->
-    <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
       <div v-if="loading" class="p-12 text-center text-xs text-slate-400 font-mono">
         Chargement des membres de l'équipe...
       </div>
@@ -191,7 +190,7 @@
                       size="xs"
                       class="text-rose-400 hover:text-rose-300"
                       title="Supprimer l'utilisateur"
-                      @click="handleDelete(u)"
+                      @click="promptDelete(u)"
                     />
                   </template>
                 </div>
@@ -511,6 +510,17 @@
         </div>
       </div>
     </UModal>
+
+    <!-- Modal Confirmation Suppression Utilisateur -->
+    <ConfirmModal
+      v-model="showDeleteConfirm"
+      title="Supprimer l'utilisateur"
+      description="Cette action est irréversible. L'utilisateur sera retiré de l'organisation et ne pourra plus se connecter."
+      :target="userToDelete ? `${userToDelete.name} (${userToDelete.email})` : ''"
+      danger
+      :loading="isDeleting"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>
 
@@ -522,6 +532,9 @@ const toast = useToast();
 const users = ref<any[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+const showDeleteConfirm = ref(false);
+const userToDelete = ref<any>(null);
+const isDeleting = ref(false);
 
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
@@ -668,10 +681,15 @@ const handleResetPassword = async () => {
   }
 };
 
-const handleDelete = async (u: any) => {
-  if (!confirm(`Êtes-vous sûr de vouloir supprimer définitivement ${u.name} (${u.email}) ?`)) {
-    return;
-  }
+const promptDelete = (u: any) => {
+  userToDelete.value = u;
+  showDeleteConfirm.value = true;
+};
+
+const confirmDelete = async () => {
+  if (!userToDelete.value) return;
+  isDeleting.value = true;
+  const u = userToDelete.value;
   try {
     await apiFetch(`/api/v1/users/${u.id}`, {
       method: 'DELETE',
@@ -681,6 +699,8 @@ const handleDelete = async (u: any) => {
       description: `${u.name} a été retiré de l'équipe.`,
       color: 'emerald',
     });
+    showDeleteConfirm.value = false;
+    userToDelete.value = null;
     await fetchUsers();
   } catch (err: any) {
     toast.add({
@@ -688,6 +708,8 @@ const handleDelete = async (u: any) => {
       description: err.data?.error?.message || 'Impossible de supprimer cet utilisateur',
       color: 'red',
     });
+  } finally {
+    isDeleting.value = false;
   }
 };
 

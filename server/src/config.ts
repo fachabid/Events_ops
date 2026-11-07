@@ -15,8 +15,14 @@ const envSchema = z.object({
   // Sécurité et Authentification
   JWT_SECRET: z.string().min(16, 'JWT_SECRET doit comporter au moins 16 caractères').default('dev_secret_jwt_key_event_ops_minimum_32_chars_ok'),
   COOKIE_SECRET: z.string().min(16, 'COOKIE_SECRET doit comporter au moins 16 caractères').default('dev_secret_cookie_key_event_ops_minimum_32_chars'),
-  ADMIN_EMAIL: z.string().email().default('admin@eventops.internal'),
-  ADMIN_PASSWORD: z.string().min(8).default('AdminSecret2026!'),
+  ADMIN_EMAIL: z
+    .string()
+    .email()
+    .default(process.env.INITIAL_ADMIN_EMAIL || process.env.ADMIN_EMAIL || 'admin@eventops.local'),
+  ADMIN_PASSWORD: z
+    .string()
+    .min(8)
+    .default(process.env.INITIAL_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'AdminEventOps2026!'),
   ADMIN_NAME: z.string().default('Master Admin'),
 
   // Paramètres Worker

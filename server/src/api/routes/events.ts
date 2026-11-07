@@ -75,35 +75,56 @@ export async function eventRoutes(fastify: FastifyInstance) {
     // 3. Détermination de la date de première tentative (immédiate ou différée)
     const nextRetryAt = scheduled_for ? new Date(scheduled_for) : new Date();
 
-    // 4. Insertion en base
     const insertSql = `
       INSERT INTO events (endpoint_id, idempotency_key, event_type, payload, headers, status, next_retry_at)
       VALUES ($1, $2, $3, $4, $5, 'PENDING', $6)
       RETURNING id, status, next_retry_at, created_at
     `;
 
-    const res = await query(insertSql, [
-      endpoint_id,
-      idempotencyKey || null,
-      event_type,
-      JSON.stringify(payload),
-      JSON.stringify(headers || {}),
-      nextRetryAt,
-    ]);
+    // 4. Insertion en base avec gestion atomique des conflits d'idempotence
+    try {
+      const res = await query(insertSql, [
+        endpoint_id,
+        idempotencyKey || null,
+        event_type,
+        JSON.stringify(payload),
+        JSON.stringify(headers || {}),
+        nextRetryAt,
+      ]);
 
-    const createdEvent = res.rows[0];
+      const createdEvent = res.rows[0];
 
-    // Notification PostgreSQL instantanée (LISTEN/NOTIFY) pour réveiller les workers et le flux SSE
-    query(`NOTIFY new_event, '${createdEvent.id}'`).catch(() => {});
+      // Notification PostgreSQL instantanée (LISTEN/NOTIFY) pour réveiller les workers et le flux SSE
+      query(`NOTIFY new_event, '${createdEvent.id}'`).catch(() => {});
 
-    // Réponse immédiate 202 Accepted : le client n'attend JAMAIS l'expédition réseau
-    return reply.status(202).send({
-      event_id: createdEvent.id,
-      status: createdEvent.status,
-      next_retry_at: createdEvent.next_retry_at,
-      created_at: createdEvent.created_at,
-      is_duplicate: false,
-    });
+      // Réponse immédiate 202 Accepted : le client n'attend JAMAIS l'expédition réseau
+      return reply.status(202).send({
+        event_id: createdEvent.id,
+        status: createdEvent.status,
+        next_retry_at: createdEvent.next_retry_at,
+        created_at: createdEvent.created_at,
+        is_duplicate: false,
+      });
+    } catch (insertErr: any) {
+      // Détection de race condition concurrente sur UNIQUE(endpoint_id, idempotency_key)
+      if (insertErr.code === '23505' && idempotencyKey) {
+        const existing = await query(
+          'SELECT id, status, next_retry_at, created_at FROM events WHERE endpoint_id = $1 AND idempotency_key = $2',
+          [endpoint_id, idempotencyKey]
+        );
+        if (existing.rows.length > 0) {
+          const row = existing.rows[0];
+          return reply.status(200).send({
+            event_id: row.id,
+            status: row.status,
+            next_retry_at: row.next_retry_at,
+            created_at: row.created_at,
+            is_duplicate: true,
+          });
+        }
+      }
+      throw insertErr;
+    }
   });
 
   /**

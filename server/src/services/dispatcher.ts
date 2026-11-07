@@ -1,4 +1,4 @@
-import { request as undiciRequest } from 'undici';
+import { request as undiciRequest, Agent } from 'undici';
 import { validateUrlSafety } from './ssrf.js';
 import { signWebhookPayload } from './signer.js';
 import { config } from '../config.js';
@@ -24,14 +24,14 @@ export interface DispatchResult {
 
 /**
  * Expédie un webhook de manière sécurisée avec signature HMAC-SHA256,
- * protection anti-SSRF et timeouts stricts.
+ * protection anti-SSRF avec socket-level IP binding (anti-DNS Rebinding) et timeouts stricts.
  */
 export async function dispatchWebhook(options: DispatchOptions): Promise<DispatchResult> {
   const startTime = performance.now();
-  const connectTimeout = options.connectTimeoutMs || 5000;
   const bodyTimeout = options.bodyTimeoutMs || 10000;
+  let customDispatcher: Agent | undefined;
 
-  // 1. Contrôle Anti-SSRF préalable
+  // 1. Contrôle Anti-SSRF préalable avec épinglage d'adresse IP (Socket-level IP binding)
   if (config.SSRF_PROTECTION_ENABLED) {
     const ssrfCheck = await validateUrlSafety(options.url);
     if (!ssrfCheck.isSafe) {
@@ -40,6 +40,19 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
         latencyMs: Math.round(performance.now() - startTime),
         error: `SSRF_BLOCKED: ${ssrfCheck.reason}`,
       };
+    }
+
+    // Épinglage de la socket sur l'adresse IP préalablement validée (bloque 100% du DNS Rebinding TOCTOU)
+    if (ssrfCheck.resolvedIps && ssrfCheck.resolvedIps.length > 0) {
+      const safeIp = ssrfCheck.resolvedIps[0];
+      const ipFamily = safeIp.includes(':') ? 6 : 4;
+      customDispatcher = new Agent({
+        connect: {
+          lookup: (_hostname, _opts, callback) => {
+            callback(null, safeIp, ipFamily);
+          },
+        },
+      });
     }
   }
 
@@ -66,6 +79,7 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
       maxRedirections: 0, // Interdire les redirections non filtrées (protection SSRF)
       headersTimeout: bodyTimeout,
       bodyTimeout,
+      dispatcher: customDispatcher,
       signal: AbortSignal.timeout(bodyTimeout),
     });
 

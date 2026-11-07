@@ -1,37 +1,38 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">Tâches Récurrentes (Cron Webhooks)</h1>
-        <p class="text-sm text-slate-300 mt-1">Génération automatique et déclenchement garanti de webhooks selon un planning défini</p>
+        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
+          Planifications Cron
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+            SCHEDULER
+          </span>
+        </h1>
+        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Génération récurrente d'événements et déclenchement automatique par Croner</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <UButton
-          icon="i-heroicons-arrow-path"
-          color="gray"
-          variant="outline"
-          size="sm"
-          class="text-slate-300 hover:text-white border-slate-700"
-          :loading="loading"
+      <div class="flex items-center gap-2">
+        <button
           @click="fetchSchedules"
+          :disabled="loading"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
-          Actualiser
-        </UButton>
-        <UButton
-          icon="i-heroicons-plus"
-          color="emerald"
-          size="sm"
+          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
+          <span>ACTUALISER</span>
+        </button>
+        <button
           @click="openCreateModal"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
         >
-          Nouvelle Tâche Planifiée
-        </UButton>
+          <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
+          <span>NOUVELLE TÂCHE</span>
+        </button>
       </div>
     </div>
 
     <!-- Tableau des Schedules -->
-    <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
       <div v-if="loading" class="p-12 text-center text-xs text-slate-400 font-mono">
         Chargement des tâches planifiées...
       </div>
@@ -39,78 +40,73 @@
         Aucune tâche cron configurée. Créez votre première planification avec le bouton ci-dessus.
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-slate-900/80 text-slate-300 border-b border-slate-800 uppercase font-mono text-xs tracking-wider">
-            <tr>
-              <th class="py-3.5 px-4 font-semibold">Statut</th>
-              <th class="py-3.5 px-4 font-semibold">Nom de la Tâche</th>
-              <th class="py-3.5 px-4 font-semibold">Fréquence & Expression</th>
-              <th class="py-3.5 px-4 font-semibold">Destination Cible</th>
-              <th class="py-3.5 px-4 font-semibold">Dernière Exécution</th>
-              <th class="py-3.5 px-4 text-right font-semibold">Actions</th>
+        <table class="w-full text-left text-xs font-mono border-collapse">
+          <thead>
+            <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] text-[#6e7681] uppercase tracking-wider">
+              <th class="py-2 px-3">Statut</th>
+              <th class="py-2 px-3">Tâche & Type</th>
+              <th class="py-2 px-3">Fréquence Cron</th>
+              <th class="py-2 px-3">Destination</th>
+              <th class="py-2 px-3">Dernière Exécution</th>
+              <th class="py-2 px-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/80 font-sans">
+          <tbody class="divide-y divide-[#21262d]">
             <tr
               v-for="sc in schedules"
               :key="sc.id"
-              class="hover:bg-slate-800/40 transition cursor-pointer"
+              class="hover:bg-[#161b22]/60 transition cursor-pointer group"
               @click="openDetails(sc)"
             >
-              <td class="py-3.5 px-4">
-                <UBadge
-                  :color="sc.is_active ? 'emerald' : 'gray'"
-                  variant="subtle"
-                  size="xs"
-                  class="font-mono text-[11px] font-semibold"
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <span
+                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold border"
+                  :class="sc.is_active ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border-zinc-700'"
                 >
-                  {{ sc.is_active ? 'ACTIF' : 'SUSPENDU' }}
-                </UBadge>
+                  <span class="w-1.5 h-1.5 rounded-full" :class="sc.is_active ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
+                  {{ sc.is_active ? 'ACTIVE' : 'PAUSED' }}
+                </span>
               </td>
 
-              <td class="py-3.5 px-4 font-semibold text-white">
-                <div class="text-sm font-semibold">{{ sc.name }}</div>
-                <div class="text-xs text-slate-400 font-mono mt-0.5">event: {{ sc.event_type || 'cron.tick' }}</div>
+              <td class="py-2.5 px-3 font-semibold text-[#f0f6fc]">
+                <div class="text-xs font-semibold">{{ sc.name }}</div>
+                <div class="text-[10px] text-[#6e7681] mt-0.5">{{ sc.event_type || 'cron.tick' }}</div>
               </td>
 
-              <td class="py-3.5 px-4">
-                <div class="flex items-center gap-2.5">
-                  <span class="font-medium text-slate-100 text-xs">{{ humanizeCron(sc.cron_expression) }}</span>
-                  <UBadge color="gray" variant="subtle" size="xs" class="font-mono text-[11px] font-semibold">
+              <td class="py-2.5 px-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-[#f0f6fc]">{{ humanizeCron(sc.cron_expression) }}</span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
                     {{ sc.cron_expression }}
-                  </UBadge>
+                  </span>
                 </div>
               </td>
 
-              <td class="py-3.5 px-4 text-slate-200">
-                <div class="font-medium">{{ sc.endpoint_name }}</div>
-                <div class="text-xs text-slate-400 font-mono truncate max-w-xs mt-0.5">{{ sc.endpoint_url }}</div>
+              <td class="py-2.5 px-3 text-[#8b949e]">
+                <div class="text-xs text-[#f0f6fc]">{{ sc.endpoint_name }}</div>
+                <div class="text-[10px] text-[#6e7681] truncate max-w-xs mt-0.5">{{ sc.endpoint_url }}</div>
               </td>
 
-              <td class="py-3.5 px-4 font-mono text-slate-300 text-xs">
+              <td class="py-2.5 px-3 text-[#6e7681] text-[11px] tabular-nums whitespace-nowrap">
                 {{ sc.last_run_at ? formatDate(sc.last_run_at) : 'En attente...' }}
               </td>
 
-              <td class="py-3.5 px-4 text-right" @click.stop>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
-                  <UButton
-                    icon="i-heroicons-eye"
-                    color="gray"
-                    variant="ghost"
-                    size="xs"
-                    class="text-slate-400 hover:text-white"
-                    title="Voir les détails de la tâche"
+                  <button
+                    class="p-1 rounded text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22] transition cursor-pointer"
+                    title="Voir les détails"
                     @click="openDetails(sc)"
-                  />
-                  <UButton
-                    icon="i-heroicons-trash"
-                    color="red"
-                    variant="ghost"
-                    size="xs"
-                    class="text-rose-400 hover:text-rose-300"
+                  >
+                    <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    class="p-1 rounded text-[#8b949e] hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                     title="Supprimer la planification"
-                    @click="handleDelete(sc.id)"
-                  />
+                    @click="promptDelete(sc)"
+                  >
+                    <UIcon name="i-heroicons-trash" class="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </td>
             </tr>
@@ -121,13 +117,17 @@
 
     <!-- Modal Création de Schedule avec Générateur Visuel de Fréquence -->
     <UModal v-model="showCreateModal" :ui="{ width: 'max-w-2xl' }">
-      <div class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <UIcon name="i-heroicons-clock" class="w-4 h-4 text-teal-400" />
-            Planifier un Webhook Récurrent
-          </h3>
-          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showCreateModal = false" />
+      <div class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
+        <div class="flex items-center justify-between border-b border-[#21262d] pb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-5 h-5 rounded bg-[#161b22] border border-[#30363d] flex items-center justify-center text-emerald-400">
+              <UIcon name="i-heroicons-clock" class="w-3 h-3" />
+            </div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#f0f6fc]">Planifier un Webhook Récurrent</h3>
+          </div>
+          <button @click="showCreateModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1">
+            <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
+          </button>
         </div>
 
         <form @submit.prevent="handleCreateSchedule" class="space-y-4 text-xs">
@@ -266,7 +266,7 @@
 
     <!-- Modal d'Inspection Approfondie du Schedule -->
     <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
-      <div v-if="selectedSchedule" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-6">
+      <div v-if="selectedSchedule" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono text-xs">
         <!-- En-tête Modal -->
         <div class="flex items-start justify-between border-b border-slate-800 pb-4">
           <div>
@@ -380,6 +380,17 @@
         </div>
       </div>
     </UModal>
+
+    <!-- Modal Confirmation Suppression -->
+    <ConfirmModal
+      v-model="showDeleteConfirm"
+      title="Supprimer la tâche planifiée"
+      description="Cette action arrêtera immédiatement l'exécution périodique de cette tâche cron."
+      :target="scheduleToDelete ? `${scheduleToDelete.cron_expression} — ${scheduleToDelete.event_type}` : ''"
+      danger
+      :loading="isDeleting"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>
 
@@ -396,6 +407,9 @@ const selectedSchedule = ref<any>(null);
 const creating = ref(false);
 const triggeringNow = ref(false);
 const togglingActive = ref(false);
+const showDeleteConfirm = ref(false);
+const scheduleToDelete = ref<any>(null);
+const isDeleting = ref(false);
 
 const form = reactive({
   name: '',
@@ -588,14 +602,24 @@ const handleCreateSchedule = async () => {
   }
 };
 
-const handleDelete = async (id: string) => {
-  if (!confirm('Voulez-vous vraiment supprimer cette tâche récurrente ?')) return;
+const promptDelete = (sc: any) => {
+  scheduleToDelete.value = sc;
+  showDeleteConfirm.value = true;
+};
+
+const confirmDelete = async () => {
+  if (!scheduleToDelete.value) return;
+  isDeleting.value = true;
   try {
-    await apiFetch(`/api/v1/schedules/${id}`, { method: 'DELETE' });
+    await apiFetch(`/api/v1/schedules/${scheduleToDelete.value.id}`, { method: 'DELETE' });
     toast.add({ title: 'Tâche supprimée', color: 'emerald' });
+    showDeleteConfirm.value = false;
+    scheduleToDelete.value = null;
     await fetchSchedules();
   } catch (err: any) {
     toast.add({ title: 'Erreur de suppression', color: 'red' });
+  } finally {
+    isDeleting.value = false;
   }
 };
 

@@ -1,60 +1,64 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">Clés d'API (Ingestion)</h1>
-        <p class="text-sm text-slate-300 mt-1">Authentification Machine-to-Machine pour émettre des webhooks via HTTP (Header X-API-Key)</p>
+        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
+          Clés d'API M2M
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+            API KEYS
+          </span>
+        </h1>
+        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Authentification Machine-to-Machine pour l'ingestion d'événements (Header X-API-Key)</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <UButton
-          icon="i-heroicons-plus"
-          color="emerald"
-          size="sm"
+      <div class="flex items-center gap-2">
+        <button
           @click="openCreateModal"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
         >
-          Générer une Clé d'API
-        </UButton>
+          <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
+          <span>GÉNÉRER UNE CLÉ</span>
+        </button>
       </div>
     </div>
 
     <!-- Filtres d'état segmentés -->
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-      <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-lg border border-slate-800 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+      <div class="flex items-center gap-1 bg-[#0d1117] p-1 rounded border border-[#21262d]">
         <button
           type="button"
           @click="statusFilter = 'ALL'"
-          class="px-3 py-1 rounded-md font-medium transition"
-          :class="statusFilter === 'ALL' ? 'bg-[#172033] text-emerald-400 shadow-sm border border-slate-700' : 'text-slate-400 hover:text-slate-200'"
+          class="px-2.5 py-1 rounded transition cursor-pointer"
+          :class="statusFilter === 'ALL' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
         >
-          Toutes ({{ apiKeys.length }})
+          TOUTES ({{ apiKeys.length }})
         </button>
         <button
           type="button"
           @click="statusFilter = 'ACTIVE'"
-          class="px-3 py-1 rounded-md font-medium transition"
-          :class="statusFilter === 'ACTIVE' ? 'bg-[#172033] text-emerald-400 shadow-sm border border-slate-700' : 'text-slate-400 hover:text-slate-200'"
+          class="px-2.5 py-1 rounded transition cursor-pointer"
+          :class="statusFilter === 'ACTIVE' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
         >
-          Actives ({{ activeCount }})
+          ACTIVES ({{ activeCount }})
         </button>
         <button
           type="button"
           @click="statusFilter = 'REVOKED'"
-          class="px-3 py-1 rounded-md font-medium transition"
-          :class="statusFilter === 'REVOKED' ? 'bg-[#172033] text-emerald-400 shadow-sm border border-slate-700' : 'text-slate-400 hover:text-slate-200'"
+          class="px-2.5 py-1 rounded transition cursor-pointer"
+          :class="statusFilter === 'REVOKED' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
         >
-          Révoquées ({{ revokedCount }})
+          RÉVOQUÉES ({{ revokedCount }})
         </button>
       </div>
 
-      <div class="text-xs text-slate-400">
+      <div class="text-[11px] text-[#6e7681]">
         {{ filteredKeys.length }} clé{{ filteredKeys.length > 1 ? 's' : '' }} affichée{{ filteredKeys.length > 1 ? 's' : '' }}
       </div>
     </div>
 
     <!-- Tableau des Clés d'API -->
-    <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
       <div v-if="loading" class="p-12 text-center text-xs text-slate-400 font-mono">
         Chargement des clés d'accès...
       </div>
@@ -158,7 +162,7 @@
                     size="xs"
                     class="text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
                     title="Révoquer cette clé (désactivation)"
-                    @click="handleRevoke(k)"
+                    @click="promptRevoke(k)"
                   />
 
                   <!-- Action Clé Révoquée : Réactiver -->
@@ -182,7 +186,7 @@
                     size="xs"
                     class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
                     title="Supprimer définitivement de la base"
-                    @click="handlePermanentDelete(k)"
+                    @click="promptPermanentDelete(k)"
                   />
                 </div>
               </td>
@@ -470,6 +474,19 @@
         </div>
       </div>
     </UModal>
+
+    <!-- Modal Confirmation Révocation / Suppression Définitive -->
+    <ConfirmModal
+      :model-value="confirmAction !== null"
+      @update:model-value="(val: boolean) => { if (!val) confirmAction = null; }"
+      :title="confirmAction === 'revoke' ? 'Révoquer la clé d\'API' : 'Supprimer définitivement la clé'"
+      :description="confirmAction === 'revoke' ? 'Tous les microservices utilisant cette clé se verront refuser l\'accès.' : 'Cette action est irréversible. L\'empreinte de la clé sera définitivement effacée de la base.'"
+      :target="keyForAction ? `${keyForAction.name} (${keyForAction.key_prefix}...)` : ''"
+      :danger="confirmAction === 'delete'"
+      :confirm-label="confirmAction === 'revoke' ? 'Révoquer' : 'Supprimer définitivement'"
+      :loading="actionLoading"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>
 
@@ -490,6 +507,9 @@ const permEventsRead = ref(false);
 const createdRawKey = ref<string | null>(null);
 const copied = ref(false);
 const statusFilter = ref<'ALL' | 'ACTIVE' | 'REVOKED'>('ALL');
+const confirmAction = ref<'revoke' | 'delete' | null>(null);
+const keyForAction = ref<any>(null);
+const actionLoading = ref(false);
 
 const activeCount = computed(() => apiKeys.value.filter((k) => k.is_active).length);
 const revokedCount = computed(() => apiKeys.value.filter((k) => !k.is_active).length);
@@ -625,26 +645,55 @@ const closeModal = () => {
   copied.value = false;
 };
 
-const handleRevoke = async (k: any) => {
-  const confirmed = confirm(
-    `Révoquer la clé "${k.name}" (${k.key_prefix}...) ?\n\nTous les microservices qui utilisent cette clé se verront refuser l'accès.`
-  );
-  if (!confirmed) return;
+const promptRevoke = (k: any) => {
+  keyForAction.value = k;
+  confirmAction.value = 'revoke';
+};
+
+const promptPermanentDelete = (k: any) => {
+  keyForAction.value = k;
+  confirmAction.value = 'delete';
+};
+
+const handleConfirmAction = async () => {
+  if (!keyForAction.value || !confirmAction.value) return;
+  actionLoading.value = true;
+  const k = keyForAction.value;
+  const isDelete = confirmAction.value === 'delete';
 
   try {
-    await apiFetch(`/api/v1/api-keys/${k.id}`, { method: 'DELETE' });
-    toast.add({
-      title: 'Clé d\'API révoquée',
-      description: `La clé "${k.name}" a été désactivée avec succès.`,
-      color: 'amber',
-    });
+    if (isDelete) {
+      await apiFetch(`/api/v1/api-keys/${k.id}?permanent=true`, { method: 'DELETE' });
+      toast.add({
+        title: 'Clé d\'API supprimée définitivement',
+        color: 'emerald',
+      });
+      if (selectedApiKey.value?.id === k.id) {
+        showDetailsModal.value = false;
+        selectedApiKey.value = null;
+      }
+    } else {
+      await apiFetch(`/api/v1/api-keys/${k.id}`, { method: 'DELETE' });
+      toast.add({
+        title: 'Clé d\'API révoquée',
+        description: `La clé "${k.name}" a été désactivée avec succès.`,
+        color: 'amber',
+      });
+      if (selectedApiKey.value?.id === k.id) {
+        selectedApiKey.value.is_active = false;
+      }
+    }
+    confirmAction.value = null;
+    keyForAction.value = null;
     await fetchKeys();
   } catch (err: any) {
     toast.add({
-      title: 'Erreur lors de la révocation',
+      title: isDelete ? 'Erreur lors de la suppression' : 'Erreur lors de la révocation',
       description: err?.data?.error?.message || 'Action impossible.',
       color: 'red',
     });
+  } finally {
+    actionLoading.value = false;
   }
 };
 
@@ -666,39 +715,15 @@ const handleReactivate = async (k: any) => {
   }
 };
 
-const handlePermanentDelete = async (k: any) => {
-  const confirmed = confirm(
-    `ATTENTION : Supprimer définitivement la clé "${k.name}" (${k.key_prefix}...) de la base de données ?\n\nCette action est irréversible.`
-  );
-  if (!confirmed) return;
-
-  try {
-    await apiFetch(`/api/v1/api-keys/${k.id}?permanent=true`, { method: 'DELETE' });
-    toast.add({
-      title: 'Clé d\'API supprimée définitivement',
-      color: 'emerald',
-    });
-    await fetchKeys();
-  } catch (err: any) {
-    toast.add({
-      title: 'Erreur lors de la suppression',
-      description: err?.data?.error?.message || 'Action impossible.',
-      color: 'red',
-    });
-  }
-};
-
 const openDetails = (k: any) => {
   selectedApiKey.value = { ...k };
   codeSnippetLang.value = 'curl';
   showDetailsModal.value = true;
 };
 
-const handleRevokeFromModal = async () => {
+const handleRevokeFromModal = () => {
   if (!selectedApiKey.value) return;
-  await handleRevoke(selectedApiKey.value);
-  const updated = apiKeys.value.find((k) => k.id === selectedApiKey.value.id);
-  if (updated) selectedApiKey.value = { ...updated };
+  promptRevoke(selectedApiKey.value);
 };
 
 const handleReactivateFromModal = async () => {
@@ -708,13 +733,9 @@ const handleReactivateFromModal = async () => {
   if (updated) selectedApiKey.value = { ...updated };
 };
 
-const handlePermanentDeleteFromModal = async () => {
+const handlePermanentDeleteFromModal = () => {
   if (!selectedApiKey.value) return;
-  const id = selectedApiKey.value.id;
-  await handlePermanentDelete(selectedApiKey.value);
-  if (!apiKeys.value.some((k) => k.id === id)) {
-    showDetailsModal.value = false;
-  }
+  promptPermanentDelete(selectedApiKey.value);
 };
 
 const copySnippetText = async (text: string, msg: string) => {

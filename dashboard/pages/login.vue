@@ -1,96 +1,88 @@
 <template>
   <div class="w-full">
-    <div class="bg-[#111827] border border-slate-800 rounded-2xl p-8 shadow-2xl relative">
-      <!-- En-tête -->
-      <div class="text-center mb-8">
-        <div class="inline-flex w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 items-center justify-center mb-4 text-emerald-400">
-          <UIcon name="i-heroicons-arrow-path-rounded-square" class="w-6 h-6" />
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-6 shadow-xl">
+      <!-- En-tête Console -->
+      <div class="mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-6 h-6 rounded bg-[#161b22] border border-[#30363d] flex items-center justify-center text-emerald-400">
+            <UIcon name="i-heroicons-bolt" class="w-3.5 h-3.5" />
+          </div>
+          <span class="font-mono text-xs font-semibold text-[#f0f6fc] tracking-tight">EventOps Engine</span>
+          <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d] ml-auto">v0.1.0</span>
         </div>
-        <h1 class="text-xl font-bold text-slate-100 tracking-tight">EventOps Console</h1>
-        <p class="text-xs text-slate-400 mt-1.5">Authentification opérateur sécurisée (Session Cookie HttpOnly)</p>
+        <h1 class="text-base font-semibold text-[#f0f6fc]">Connexion opérateur</h1>
+        <p class="text-xs text-[#8b949e] mt-0.5">Accès d'ingénierie et d'exploitation sécurisé (HttpOnly JWT)</p>
       </div>
 
-      <!-- Alerte Erreur -->
-      <UAlert
+      <!-- Erreur de connexion -->
+      <div
         v-if="errorMessage"
-        icon="i-heroicons-exclamation-triangle"
-        color="red"
-        variant="subtle"
-        :title="errorMessage"
-        class="mb-6 text-xs"
-      />
+        class="mb-4 p-2.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-start gap-2"
+      >
+        <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+        <span>{{ errorMessage }}</span>
+      </div>
 
-      <!-- Formulaire -->
+      <!-- Formulaire de saisie -->
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-200 mb-1.5">Adresse Email</label>
-          <UInput
+          <label class="block text-[11px] font-mono text-[#8b949e] mb-1">EMAIL OPÉRATEUR</label>
+          <input
             v-model="email"
             type="email"
-            placeholder="admin@eventops.internal"
-            icon="i-heroicons-envelope"
-            size="md"
             required
             autofocus
             autocomplete="email"
-            :ui="{ color: { white: { outline: 'bg-slate-900 border-slate-700 text-slate-100 focus:border-emerald-500' } } }"
+            placeholder="admin@eventops.local"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded px-3 py-2 text-xs text-[#f0f6fc] placeholder-[#6e7681] focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 transition font-mono"
           />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-200 mb-1.5">Mot de Passe</label>
-          <UInput
-            v-model="password"
-            :type="showPassword ? 'text' : 'password'"
-            placeholder="••••••••••••"
-            icon="i-heroicons-lock-closed"
-            size="md"
-            required
-            autocomplete="current-password"
-            :ui="{
-              color: { white: { outline: 'bg-slate-900 border-slate-700 text-slate-100 focus:border-emerald-500' } },
-              icon: { trailing: { pointer: '' } }
-            }"
-          >
-            <template #trailing>
-              <UButton
-                type="button"
-                color="gray"
-                variant="link"
-                size="xs"
-                :icon="showPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
-                :padded="false"
-                tabindex="-1"
-                class="text-slate-400 hover:text-emerald-400 transition"
-                title="Afficher ou masquer le mot de passe"
-                @click="showPassword = !showPassword"
-              />
-            </template>
-          </UInput>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[11px] font-mono text-[#8b949e]">MOT DE PASSE</label>
+          </div>
+          <div class="relative">
+            <input
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••••••"
+              class="w-full bg-[#161b22] border border-[#30363d] rounded px-3 py-2 pr-9 text-xs text-[#f0f6fc] placeholder-[#6e7681] focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 transition font-mono"
+            />
+            <button
+              type="button"
+              tabindex="-1"
+              @click="showPassword = !showPassword"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#f0f6fc] transition"
+              title="Afficher/Masquer le mot de passe"
+            >
+              <UIcon :name="showPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'" class="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <UButton
+        <button
           type="submit"
-          block
-          color="emerald"
-          size="md"
-          :loading="loading"
-          class="font-medium mt-6 shadow-sm transition"
+          :disabled="loading"
+          class="w-full mt-2 py-2 px-3 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold tracking-wide flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
-          Se connecter à la console
-        </UButton>
+          <UIcon v-if="loading" name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin" />
+          <span>{{ loading ? 'Authentification...' : 'Ouvrir la console' }}</span>
+        </button>
       </form>
 
-      <!-- Raccourci Développeur pour compte initial -->
-      <div class="mt-6 pt-6 border-t border-slate-800 text-center">
-        <div class="text-xs text-slate-400 mb-2">Identifiants préconfigurés par défaut :</div>
+      <!-- Raccourci Développeur -->
+      <div class="mt-5 pt-4 border-t border-[#21262d] flex items-center justify-between text-[11px]">
+        <span class="text-[#6e7681] font-mono">Compte initial :</span>
         <button
           type="button"
           @click="fillDefaults"
-          class="text-xs font-mono text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg px-3 py-1.5 transition inline-flex items-center justify-center gap-1.5 mx-auto"
+          class="font-mono text-emerald-400 hover:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
         >
-          <UIcon name="i-heroicons-key" class="w-3.5 h-3.5" />
-          admin@eventops.internal
+          <UIcon name="i-heroicons-key" class="w-3 h-3" />
+          admin@eventops.local
         </button>
       </div>
     </div>
@@ -110,8 +102,8 @@ const { login, loading } = useAuth();
 const router = useRouter();
 
 const fillDefaults = () => {
-  email.value = 'admin@eventops.internal';
-  password.value = 'AdminSecret2026!';
+  email.value = 'admin@eventops.local';
+  password.value = 'AdminEventOps2026!';
 };
 
 const handleSubmit = async () => {

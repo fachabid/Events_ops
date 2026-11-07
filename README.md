@@ -114,10 +114,10 @@ npm run dev
 ### Initial Credentials
 | Field | Value |
 | :--- | :--- |
-| **Email** | `admin@eventops.internal` |
-| **Password** | `AdminSecret2026!` |
+| **Email** | `admin@eventops.local` |
+| **Password** | `AdminEventOps2026!` |
 
-*(Configurable via `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` in your `.env` file)*.
+*(Configurable via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your `.env` file)*.
 
 ---
 

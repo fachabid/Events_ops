@@ -132,6 +132,13 @@ export class DeliveryWorker {
     try {
       await client.query('BEGIN');
 
+      // Récupération proactive des événements orphelins bloqués en 'PROCESSING' depuis plus de 5 minutes (ex: crash brutal d'un conteneur)
+      await client.query(`
+        UPDATE events 
+        SET status = 'PENDING', updated_at = NOW() 
+        WHERE status = 'PROCESSING' AND updated_at < NOW() - INTERVAL '5 minutes'
+      `);
+
       // Sélection concurrente non-bloquante avec SKIP LOCKED
       const selectSql = `
         SELECT ev.id, ev.endpoint_id, ev.event_type, ev.payload, ev.headers,
@@ -140,7 +147,7 @@ export class DeliveryWorker {
                ep.secret as endpoint_secret, ep.is_active as endpoint_active
         FROM events ev
         JOIN endpoints ep ON ev.endpoint_id = ep.id
-        WHERE ev.status IN ('PENDING', 'PROCESSING')
+        WHERE ev.status = 'PENDING'
           AND ev.next_retry_at <= NOW()
         ORDER BY ev.next_retry_at ASC
         LIMIT $1

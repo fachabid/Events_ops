@@ -1,38 +1,38 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
       <div>
-        <h1 class="text-2xl font-bold text-white tracking-tight">Piste d'Audit des Opérateurs</h1>
-        <p class="text-sm text-slate-300 mt-1">
-          Historique immuable et traçabilité de chaque action réalisée sur EventOps (Rejeux, Endpoints, Clés, Utilisateurs)
-        </p>
+        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
+          Piste d'Audit des Opérateurs
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+            IMMUTABLE LEDGER
+          </span>
+        </h1>
+        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Journalisation immuable de chaque mutation opérateur (rejeux, endpoints, clés, utilisateurs)</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <UButton
-          icon="i-heroicons-arrow-path"
-          color="gray"
-          variant="outline"
-          size="sm"
-          class="text-slate-300 hover:text-white border-slate-700"
-          :loading="loading"
+      <div class="flex items-center gap-2">
+        <button
           @click="fetchLogs"
+          :disabled="loading"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
-          Actualiser
-        </UButton>
+          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
+          <span>ACTUALISER</span>
+        </button>
       </div>
     </div>
 
     <!-- Barre de filtres avancée -->
-    <div class="bg-[#111827] border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 flex flex-col md:flex-row gap-3 items-center justify-between text-xs font-mono">
       <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
         <!-- Filtre par Opérateur -->
         <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-300">Opérateur :</label>
+          <label class="text-[11px] text-[#6e7681] uppercase tracking-wider">Opérateur :</label>
           <select
             v-model="selectedUserId"
-            class="select-custom bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:border-teal-500 focus:outline-none"
+            class="bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
             @change="handleFilterChange"
           >
             <option value="">Tous les opérateurs</option>
@@ -44,10 +44,10 @@
 
         <!-- Filtre par Type d'Action -->
         <div class="flex items-center gap-2">
-          <label class="text-xs font-medium text-slate-300">Action :</label>
+          <label class="text-[11px] text-[#6e7681] uppercase tracking-wider">Action :</label>
           <select
             v-model="selectedAction"
-            class="select-custom bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:border-teal-500 focus:outline-none"
+            class="bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
             @change="handleFilterChange"
           >
             <option value="">Toutes les actions</option>
@@ -86,92 +86,91 @@
 
       <!-- Indicateur de filtre actif & Bouton Réinitialiser -->
       <div v-if="selectedUserId || selectedAction" class="flex items-center gap-2">
-        <span class="text-xs text-amber-300 font-medium">Filtre actif</span>
-        <UButton
-          size="xs"
-          color="gray"
-          variant="ghost"
-          icon="i-heroicons-x-mark"
-          class="text-slate-300 hover:text-white"
+        <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">FILTRE ACTIF</span>
+        <button
+          class="px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] text-xs flex items-center gap-1 cursor-pointer"
           @click="resetFilters"
         >
-          Réinitialiser
-        </UButton>
+          <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+          RÉINITIALISER
+        </button>
       </div>
     </div>
 
-    <!-- Tableau d'Audit -->
-    <div class="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-      <div v-if="loading" class="p-12 text-center text-xs text-slate-400 font-mono">
-        Chargement du journal d'audit...
+    <!-- Tableau d'Audit Haute Densité -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
+      <div v-if="loading" class="p-10 text-center text-xs text-[#8b949e]">
+        Interrogation de la piste d'audit immuable...
       </div>
-      <div v-else-if="!logs || logs.length === 0" class="p-12 text-center text-xs text-slate-400">
+      <div v-else-if="!logs || logs.length === 0" class="p-10 text-center text-xs text-[#8b949e]">
         Aucune entrée trouvée correspondant aux critères sélectionnés.
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-slate-900/80 text-slate-300 border-b border-slate-800 uppercase font-mono text-xs tracking-wider">
-            <tr>
-              <th class="py-3.5 px-4 font-semibold">Date & Heure</th>
-              <th class="py-3.5 px-4 font-semibold">Opérateur</th>
-              <th class="py-3.5 px-4 font-semibold">Action</th>
-              <th class="py-3.5 px-4 font-semibold">Cible</th>
-              <th class="py-3.5 px-4 font-semibold">Adresse IP</th>
-              <th class="py-3.5 px-4 text-right font-semibold">Détails</th>
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] text-[#6e7681] uppercase tracking-wider">
+              <th class="py-2 px-3">Date & Heure</th>
+              <th class="py-2 px-3">Opérateur</th>
+              <th class="py-2 px-3">Action</th>
+              <th class="py-2 px-3">Cible</th>
+              <th class="py-2 px-3">Adresse IP</th>
+              <th class="py-2 px-3 text-right">Détails</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/80 font-sans">
+          <tbody class="divide-y divide-[#21262d]">
             <tr
               v-for="log in logs"
               :key="log.id"
-              class="hover:bg-slate-800/40 transition cursor-pointer"
+              class="hover:bg-[#161b22]/60 transition cursor-pointer group"
               @click="openDetails(log)"
             >
-              <td class="py-3.5 px-4 font-mono text-slate-300 text-xs whitespace-nowrap">
+              <!-- Date -->
+              <td class="py-2.5 px-3 text-[#6e7681] text-[11px] whitespace-nowrap tabular-nums">
                 {{ formatDate(log.created_at) }}
               </td>
 
-              <td class="py-3.5 px-4">
+              <!-- Opérateur -->
+              <td class="py-2.5 px-3 whitespace-nowrap">
                 <div
-                  class="font-semibold text-white cursor-pointer hover:text-teal-300 transition"
+                  class="font-semibold text-[#f0f6fc] hover:text-emerald-400 transition"
                   :title="log.user_id ? 'Filtrer sur cet opérateur' : ''"
                   @click.stop="log.user_id ? filterByUser(log.user_id) : null"
                 >
                   {{ log.user_name || 'Système / Anonyme' }}
                 </div>
-                <div class="text-xs text-slate-400 font-mono mt-0.5">{{ log.user_email || '-' }}</div>
+                <div class="text-[10px] text-[#6e7681]">{{ log.user_email || '-' }}</div>
               </td>
 
-              <td class="py-3.5 px-4">
-                <UBadge
-                  :color="getActionColor(log.action)"
-                  variant="subtle"
-                  size="xs"
-                  class="font-mono text-[11px] font-semibold"
+              <!-- Action -->
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <span
+                  class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold border"
+                  :class="getActionBadgeClass(log.action)"
                 >
                   {{ log.action }}
-                </UBadge>
+                </span>
               </td>
 
-              <td class="py-3.5 px-4 font-mono text-slate-300">
-                <span class="text-slate-400 uppercase text-xs mr-1">{{ log.target_type }}:</span>
-                <span>{{ log.target_id ? log.target_id.slice(0, 8) + '...' : '-' }}</span>
+              <!-- Cible -->
+              <td class="py-2.5 px-3 text-[#8b949e] whitespace-nowrap">
+                <span class="text-[#6e7681] uppercase text-[10px] mr-1">{{ log.target_type }}:</span>
+                <span class="text-[#f0f6fc]">{{ log.target_id ? log.target_id.slice(0, 8) + '...' : '-' }}</span>
               </td>
 
-              <td class="py-3.5 px-4 font-mono text-slate-300 text-xs">
+              <!-- IP -->
+              <td class="py-2.5 px-3 text-[#8b949e] text-[11px] tabular-nums whitespace-nowrap">
                 {{ log.ip_address || '127.0.0.1' }}
               </td>
 
-              <td class="py-3.5 px-4 text-right" @click.stop>
-                <UButton
-                  icon="i-heroicons-eye"
-                  color="gray"
-                  variant="ghost"
-                  size="xs"
-                  class="text-slate-400 hover:text-white"
+              <!-- Détails -->
+              <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
+                <button
+                  class="p-1 rounded text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22] transition cursor-pointer"
                   title="Consulter l'entrée d'audit"
                   @click="openDetails(log)"
-                />
+                >
+                  <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
+                </button>
               </td>
             </tr>
           </tbody>
@@ -179,86 +178,90 @@
       </div>
 
       <!-- Pagination -->
-      <div class="p-4 border-t border-slate-800 bg-slate-900/40 flex items-center justify-between text-xs text-slate-300">
-        <div>Total : <strong class="text-white">{{ totalLogs }}</strong> entrée(s) trouvée(s)</div>
+      <div class="p-3 border-t border-[#21262d] bg-[#090b0e] flex items-center justify-between text-xs text-[#8b949e]">
+        <div>TOTAL : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> ENTRÉES</div>
         <div class="flex items-center gap-2">
-          <UButton
-            icon="i-heroicons-chevron-left"
-            color="gray"
-            variant="ghost"
-            size="xs"
-            class="text-slate-300 hover:text-white"
+          <button
             :disabled="offset === 0"
             @click="offset = Math.max(0, offset - limit); fetchLogs()"
-          />
-          <span class="font-mono text-xs text-slate-300">Page {{ Math.floor(offset / limit) + 1 }}</span>
-          <UButton
-            icon="i-heroicons-chevron-right"
-            color="gray"
-            variant="ghost"
-            size="xs"
-            class="text-slate-300 hover:text-white"
+            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+          >
+            PREC
+          </button>
+          <span class="text-[11px] px-2 text-[#f0f6fc]">PAGE {{ Math.floor(offset / limit) + 1 }}</span>
+          <button
             :disabled="offset + limit >= totalLogs"
             @click="offset += limit; fetchLogs()"
-          />
+            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+          >
+            SUIV
+          </button>
         </div>
       </div>
     </div>
 
     <!-- Modal Détails JSON d'Audit -->
     <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
-      <div v-if="selectedLog" class="p-6 bg-[#111827] text-slate-100 rounded-xl space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div v-if="selectedLog" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
+        <div class="flex items-center justify-between border-b border-[#21262d] pb-3">
           <div>
-            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
-              <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-teal-400" />
-              {{ selectedLog.action }}
-            </h3>
-            <p class="text-xs text-slate-300 mt-1">
-              Par <strong class="text-white">{{ selectedLog.user_name || 'Système / Anonyme' }}</strong> le {{ formatDate(selectedLog.created_at) }}
+            <div class="flex items-center gap-2">
+              <span
+                class="px-2 py-0.5 rounded text-[10px] font-semibold border"
+                :class="getActionBadgeClass(selectedLog.action)"
+              >
+                {{ selectedLog.action }}
+              </span>
+            </div>
+            <p class="text-xs text-[#8b949e] mt-1">
+              Par <strong class="text-[#f0f6fc]">{{ selectedLog.user_name || 'Système' }}</strong> le {{ formatDate(selectedLog.created_at) }}
             </p>
           </div>
-          <UButton icon="i-heroicons-x-mark" color="gray" variant="ghost" size="xs" @click="showDetailsModal = false" />
+          <button @click="showDetailsModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1">
+            <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
+          </button>
         </div>
 
         <!-- Contexte Cible & Réseau -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#08090d] p-3 rounded border border-[#21262d]">
           <div class="min-w-0">
-            <span class="text-slate-400 block text-[11px]">Cible de l'action :</span>
-            <span class="font-mono text-emerald-400 uppercase font-semibold text-xs truncate block">{{ selectedLog.target_type }}</span>
-            <span v-if="selectedLog.target_id" class="text-slate-300 font-mono block text-xs truncate mt-0.5 select-all" :title="selectedLog.target_id">
+            <span class="text-[10px] uppercase tracking-wider text-[#6e7681] block">Cible de l'action :</span>
+            <span class="text-emerald-400 font-semibold truncate block mt-0.5">{{ selectedLog.target_type }}</span>
+            <span v-if="selectedLog.target_id" class="text-[#8b949e] block truncate mt-0.5 select-all" :title="selectedLog.target_id">
               {{ selectedLog.target_id }}
             </span>
           </div>
           <div class="min-w-0">
-            <span class="text-slate-400 block text-[11px]">Origine réseau :</span>
-            <span class="font-mono text-slate-200 text-xs block truncate">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
-            <span v-if="selectedLog.user_agent" class="text-slate-400 text-[11px] block truncate mt-0.5" :title="selectedLog.user_agent">
+            <span class="text-[10px] uppercase tracking-wider text-[#6e7681] block">Origine réseau :</span>
+            <span class="text-[#f0f6fc] block truncate mt-0.5 tabular-nums">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
+            <span v-if="selectedLog.user_agent" class="text-[#6e7681] text-[10px] block truncate mt-0.5" :title="selectedLog.user_agent">
               {{ selectedLog.user_agent }}
             </span>
           </div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-slate-300 text-xs font-medium">Métadonnées enregistrées (Audit Trail Immuable) :</label>
-            <UButton
+          <div class="flex items-center justify-between mb-1 text-xs">
+            <span class="text-[10px] uppercase tracking-wider text-[#6e7681]">Métadonnées (Audit Payload) :</span>
+            <button
               v-if="selectedLog.details && Object.keys(selectedLog.details).length > 0"
-              icon="i-heroicons-clipboard-document"
-              color="gray"
-              variant="ghost"
-              size="2xs"
-              class="text-slate-400 hover:text-white"
               @click="copyJson(selectedLog.details)"
+              class="px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#21262d] text-[10px] flex items-center gap-1 cursor-pointer"
             >
-              Copier JSON
-            </UButton>
+              <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
+              COPIER JSON
+            </button>
           </div>
-          <pre class="p-3.5 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono text-emerald-400 overflow-x-auto max-h-80">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
+          <pre class="p-3 bg-[#08090d] border border-[#21262d] rounded text-xs text-emerald-400 overflow-x-auto max-h-72">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
         </div>
 
-        <div class="flex justify-end pt-2 border-t border-slate-800">
-          <UButton color="gray" size="sm" @click="showDetailsModal = false">Fermer</UButton>
+        <div class="flex justify-end pt-2 border-t border-[#21262d]">
+          <button
+            @click="showDetailsModal = false"
+            class="px-3 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] cursor-pointer text-xs"
+          >
+            FERMER
+          </button>
         </div>
       </div>
     </UModal>
@@ -362,13 +365,13 @@ const openDetails = (log: any) => {
   showDetailsModal.value = true;
 };
 
-const getActionColor = (action: string) => {
-  if (action.includes('REPLAY')) return 'emerald';
-  if (action.includes('RESET') || action.includes('PASSWORD')) return 'amber';
-  if (action.includes('DELETE') || action.includes('REVOKE') || action.includes('FAILED')) return 'rose';
-  if (action.includes('LOGIN')) return 'cyan';
-  if (action.includes('USER_CREATED') || action.includes('USER_STATUS')) return 'purple';
-  return 'indigo';
+const getActionBadgeClass = (action: string) => {
+  if (action.includes('REPLAY')) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+  if (action.includes('RESET') || action.includes('PASSWORD')) return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+  if (action.includes('DELETE') || action.includes('REVOKE') || action.includes('FAILED')) return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+  if (action.includes('LOGIN')) return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
+  if (action.includes('USER_CREATED') || action.includes('USER_STATUS')) return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
+  return 'bg-zinc-800 text-zinc-300 border-zinc-700';
 };
 
 const formatDate = (isoStr: string) => {

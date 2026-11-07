@@ -49,9 +49,11 @@ describe('API Keys Management Routes (/api/v1/api-keys)', () => {
   });
 
   afterAll(async () => {
-    // Nettoyage de l'environnement de test
-    await query(`DELETE FROM users WHERE id = $1`, [viewerUserId]);
-    await query(`DELETE FROM endpoints WHERE id = $1`, [testEndpointId]);
+    // Nettoyage ordonné de l'environnement de test pour éviter tout verrou inter-tables
+    await query(`DELETE FROM delivery_attempts WHERE event_id IN (SELECT id FROM events WHERE endpoint_id = $1)`, [testEndpointId]).catch(() => {});
+    await query(`DELETE FROM events WHERE endpoint_id = $1`, [testEndpointId]).catch(() => {});
+    await query(`DELETE FROM endpoints WHERE id = $1`, [testEndpointId]).catch(() => {});
+    await query(`DELETE FROM users WHERE id = $1`, [viewerUserId]).catch(() => {});
     await app.close();
   });
 

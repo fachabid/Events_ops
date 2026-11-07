@@ -184,7 +184,8 @@ async function seedDemoData() {
     const keyHash = crypto.createHash('sha256').update(rawKey, 'utf8').digest('hex');
     await client.query(
       `INSERT INTO api_keys (name, key_prefix, key_hash, permissions)
-       VALUES ('Microservice Paiement Checkout', 'ev_live_demo_mic', $1, '["events:write"]')`,
+       VALUES ('Microservice Paiement Checkout', 'ev_live_demo_mic', $1, '["events:write"]')
+       ON CONFLICT (key_hash) DO NOTHING`,
       [keyHash]
     );
 
