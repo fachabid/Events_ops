@@ -3,11 +3,7 @@ import { query } from '../../db/client.js';
 import { requireSession } from '../middleware/auth.js';
 
 export async function statsRoutes(fastify: FastifyInstance): Promise<void> {
-  /**
-   * GET /api/v1/stats/overview
-   * Fournit les indicateurs clés de performance (KPIs) et l'état global du système.
-   */
-  fastify.get('/overview', { preHandler: [requireSession] }, async (request, reply) => {
+  const getStatsHandler = async (_request: any, reply: any) => {
     // 1. Décompte des événements par statut
     const eventsStatusSql = `
       SELECT status, count(*)::int as count
@@ -73,22 +69,32 @@ export async function statsRoutes(fastify: FastifyInstance): Promise<void> {
     const schedulesRes = await query(`SELECT count(*)::int as total FROM schedules WHERE is_active = true`);
     const activeSchedules = schedulesRes.rows[0]?.total || 0;
 
+    const statsPayload = {
+      total_events: totalEvents,
+      delivered_events: counts.DELIVERED,
+      pending_events: counts.PENDING,
+      dlq_events: counts.DEAD_LETTER,
+      failed_events: counts.FAILED,
+      success_rate_percent: successRate,
+      avg_latency_ms: latencyData.avg_latency,
+      max_latency_ms: latencyData.max_latency,
+      total_endpoints: endpointCounts.total,
+      active_endpoints: endpointCounts.active,
+      tripped_circuits: circuitCounts.open + circuitCounts.half_open,
+      active_schedules: activeSchedules,
+    };
+
     return reply.send({
-      stats: {
-        total_events: totalEvents,
-        delivered_events: counts.DELIVERED,
-        pending_events: counts.PENDING,
-        dlq_events: counts.DEAD_LETTER,
-        failed_events: counts.FAILED,
-        success_rate_percent: successRate,
-        avg_latency_ms: latencyData.avg_latency,
-        max_latency_ms: latencyData.max_latency,
-        total_endpoints: endpointCounts.total,
-        active_endpoints: endpointCounts.active,
-        tripped_circuits: circuitCounts.open + circuitCounts.half_open,
-        active_schedules: activeSchedules,
-      },
+      ...statsPayload,
+      stats: statsPayload,
       timestamp: new Date().toISOString(),
     });
-  });
+  };
+
+  /**
+   * Routes de télémétrie et métriques KPIs (supporte /overview, /dashboard et /).
+   */
+  fastify.get('/overview', { preHandler: [requireSession] }, getStatsHandler);
+  fastify.get('/dashboard', { preHandler: [requireSession] }, getStatsHandler);
+  fastify.get('/', { preHandler: [requireSession] }, getStatsHandler);
 }
