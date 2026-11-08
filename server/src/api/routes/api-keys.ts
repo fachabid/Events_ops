@@ -16,16 +16,74 @@ export async function apiKeyRoutes(fastify: FastifyInstance) {
 
   /**
    * GET /api/v1/api-keys
-   * Liste toutes les clés d'API (sans exposer les secrets).
+   * Liste les clés d'API avec pagination, recherche textuelle, filtre d'état et métriques globales.
    */
   fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
-    const sql = `
+    const q = request.query as {
+      limit?: string;
+      offset?: string;
+      search?: string;
+      is_active?: string;
+      all?: string;
+    };
+
+    const isAll = q.all === 'true';
+    const limit = Math.min(Math.max(parseInt(q.limit || '20', 10) || 20, 1), 100);
+    const offset = Math.max(parseInt(q.offset || '0', 10) || 0, 0);
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (q.search && q.search.trim()) {
+      values.push(`%${q.search.trim()}%`);
+      conditions.push(`(name ILIKE $${values.length} OR key_prefix ILIKE $${values.length})`);
+    }
+
+    if (q.is_active !== undefined && (q.is_active === 'true' || q.is_active === 'false')) {
+      values.push(q.is_active === 'true');
+      conditions.push(`is_active = $${values.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Total filtré
+    const countSql = `SELECT COUNT(*)::int as count FROM api_keys ${whereClause}`;
+    const countRes = await query<{ count: number }>(countSql, values);
+    const total = countRes.rows[0]?.count || 0;
+
+    // Métriques globales de santé
+    const statsSql = `
+      SELECT
+        COUNT(*)::int as total,
+        COUNT(*) FILTER (WHERE is_active = true)::int as active,
+        COUNT(*) FILTER (WHERE is_active = false)::int as revoked
+      FROM api_keys
+    `;
+    const statsRes = await query<{ total: number; active: number; revoked: number }>(statsSql);
+    const stats = statsRes.rows[0] || { total: 0, active: 0, revoked: 0 };
+
+    let sql = `
       SELECT id, name, key_prefix, permissions, is_active, last_used_at, created_at
       FROM api_keys
+      ${whereClause}
       ORDER BY created_at DESC
     `;
-    const { rows } = await query(sql);
-    return reply.send({ api_keys: rows });
+
+    if (!isAll) {
+      values.push(limit);
+      sql += ` LIMIT $${values.length}`;
+      values.push(offset);
+      sql += ` OFFSET $${values.length}`;
+    }
+
+    const { rows } = await query(sql, values);
+    return reply.send({
+      api_keys: rows,
+      total,
+      limit: isAll ? total : limit,
+      offset: isAll ? 0 : offset,
+      stats,
+    });
   });
 
   /**

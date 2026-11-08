@@ -67,11 +67,33 @@ describe('API Keys Management Routes (/api/v1/api-keys)', () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(Array.isArray(body.api_keys)).toBe(true);
+    expect(typeof body.total).toBe('number');
+    expect(typeof body.limit).toBe('number');
+    expect(typeof body.offset).toBe('number');
+    expect(body.stats).toBeDefined();
+    expect(typeof body.stats.total).toBe('number');
+    expect(typeof body.stats.active).toBe('number');
+    expect(typeof body.stats.revoked).toBe('number');
+
     // Vérifier qu'aucun hash ou secret brut n'est exposé dans la liste
     if (body.api_keys.length > 0) {
       expect(body.api_keys[0].key_hash).toBeUndefined();
       expect(body.api_keys[0].raw_key).toBeUndefined();
     }
+  });
+
+  it('GET /api/v1/api-keys supporte la pagination et la recherche par préfixe ou nom', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/api-keys?limit=5&offset=0&search=ev_live',
+      headers: { cookie: adminCookie },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.limit).toBe(5);
+    expect(body.offset).toBe(0);
+    expect(Array.isArray(body.api_keys)).toBe(true);
   });
 
   it('POST /api/v1/api-keys interdit la création pour un utilisateur VIEWER', async () => {
