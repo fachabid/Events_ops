@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { query } from '../../db/client.js';
 import { AuditService } from '../../services/audit.js';
-import { requireApiKeyOrSession, requireSession } from '../middleware/auth.js';
+import { requireApiKeyOrSession, requireSession, requireRole } from '../middleware/auth.js';
 
 const ingestEventSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
@@ -234,7 +234,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
    * POST /api/v1/events/:id/replay
    * Rejeu unitaire d'un événement échoué ou en DLQ.
    */
-  fastify.post<{ Params: { id: string } }>('/:id/replay', { preHandler: [requireSession] }, async (request, reply) => {
+  fastify.post<{ Params: { id: string } }>('/:id/replay', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
 
     const res = await query(
@@ -270,7 +270,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
    * POST /api/v1/events/replay-dlq
    * Rejeu collectif de l'ensemble des événements en Dead Letter Queue.
    */
-  fastify.post('/replay-dlq', { preHandler: [requireSession] }, async (request: FastifyRequest, reply: FastifyReply) => {
+  fastify.post('/replay-dlq', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request: FastifyRequest, reply: FastifyReply) => {
     const res = await query(
       `UPDATE events
        SET status = 'PENDING',

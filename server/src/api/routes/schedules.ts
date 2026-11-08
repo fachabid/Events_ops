@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Cron } from 'croner';
 import { query } from '../../db/client.js';
 import { AuditService } from '../../services/audit.js';
-import { requireSession } from '../middleware/auth.js';
+import { requireSession, requireRole } from '../middleware/auth.js';
 
 const createScheduleSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
@@ -46,7 +46,7 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
    * POST /api/v1/schedules
    * Création d'une tâche récurrente (Cron Webhook).
    */
-  fastify.post('/', async (request: FastifyRequest, reply: FastifyReply) => {
+  fastify.post('/', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request: FastifyRequest, reply: FastifyReply) => {
     const parseResult = createScheduleSchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.status(400).send({
@@ -115,7 +115,7 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
    * PATCH /api/v1/schedules/:id
    * Mise à jour d'une tâche récurrente.
    */
-  fastify.patch<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  fastify.patch<{ Params: { id: string } }>('/:id', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
     const parseResult = updateScheduleSchema.safeParse(request.body);
     if (!parseResult.success) {
@@ -194,7 +194,7 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
    * DELETE /api/v1/schedules/:id
    * Suppression d'une tâche récurrente.
    */
-  fastify.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  fastify.delete<{ Params: { id: string } }>('/:id', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
     const res = await query('DELETE FROM schedules WHERE id = $1 RETURNING id, name', [id]);
 
@@ -219,7 +219,7 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
    * POST /api/v1/schedules/:id/trigger
    * Déclenche manuellement et immédiatement la tâche planifiée.
    */
-  fastify.post<{ Params: { id: string } }>('/:id/trigger', async (request, reply) => {
+  fastify.post<{ Params: { id: string } }>('/:id/trigger', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
 
     const schedRes = await query('SELECT * FROM schedules WHERE id = $1', [id]);

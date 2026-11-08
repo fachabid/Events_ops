@@ -71,6 +71,22 @@ export async function requireSession(request: FastifyRequest, reply: FastifyRepl
 }
 
 /**
+ * Middleware vérifiant que l'utilisateur connecté possède l'un des rôles autorisés.
+ */
+export function requireRole(allowedRoles: ('ADMIN' | 'OPERATOR' | 'VIEWER')[]) {
+  return async function (request: FastifyRequest, reply: FastifyReply) {
+    await requireSession(request, reply);
+    if (reply.sent) return;
+
+    if (!request.user || !allowedRoles.includes(request.user.role)) {
+      return reply.status(403).send({
+        error: { code: 'FORBIDDEN', message: 'Action non autorisée pour votre profil utilisateur.' },
+      });
+    }
+  };
+}
+
+/**
  * Middleware pour restreindre l'accès aux administrateurs uniquement.
  */
 export async function requireAdmin(request: FastifyRequest, reply: FastifyReply) {

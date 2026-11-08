@@ -5,7 +5,7 @@ import { query } from '../../db/client.js';
 import { validateUrlSafety } from '../../services/ssrf.js';
 import { CircuitBreakerService } from '../../services/circuit-breaker.js';
 import { AuditService } from '../../services/audit.js';
-import { requireSession } from '../middleware/auth.js';
+import { requireSession, requireRole } from '../middleware/auth.js';
 import { config } from '../../config.js';
 
 const createEndpointSchema = z.object({
@@ -48,7 +48,7 @@ export async function endpointRoutes(fastify: FastifyInstance) {
    * POST /api/v1/endpoints
    * Enregistre une nouvelle destination avec validation SSRF préalable.
    */
-  fastify.post('/', async (request: FastifyRequest, reply: FastifyReply) => {
+  fastify.post('/', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request: FastifyRequest, reply: FastifyReply) => {
     const parseResult = createEndpointSchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.status(400).send({
@@ -129,7 +129,7 @@ export async function endpointRoutes(fastify: FastifyInstance) {
    * PATCH /api/v1/endpoints/:id
    * Modification d'une destination.
    */
-  fastify.patch<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  fastify.patch<{ Params: { id: string } }>('/:id', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
     const parseResult = updateEndpointSchema.safeParse(request.body);
     if (!parseResult.success) {
@@ -207,7 +207,7 @@ export async function endpointRoutes(fastify: FastifyInstance) {
    * DELETE /api/v1/endpoints/:id
    * Suppression d'une destination.
    */
-  fastify.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  fastify.delete<{ Params: { id: string } }>('/:id', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
     const res = await query('DELETE FROM endpoints WHERE id = $1 RETURNING id, name', [id]);
 
@@ -232,7 +232,7 @@ export async function endpointRoutes(fastify: FastifyInstance) {
    * POST /api/v1/endpoints/:id/reset-circuit
    * Réinitialisation manuelle du coupe-circuit d'un endpoint par un opérateur.
    */
-  fastify.post<{ Params: { id: string } }>('/:id/reset-circuit', async (request, reply) => {
+  fastify.post<{ Params: { id: string } }>('/:id/reset-circuit', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
     const { id } = request.params;
 
     // Vérifier que l'endpoint existe
