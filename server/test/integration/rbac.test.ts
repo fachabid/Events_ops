@@ -128,6 +128,71 @@ describe('RBAC Route Restrictions & Privilege Separation', () => {
 
       expect(res.statusCode).toBe(403);
     });
+
+    it('permet la consultation paginée des schedules avec stats globales et recherche', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/schedules?limit=5&offset=0&search=test',
+        headers: { cookie: viewerCookie },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = JSON.parse(res.body);
+      expect(Array.isArray(data.schedules)).toBe(true);
+      expect(typeof data.total).toBe('number');
+      expect(data.limit).toBe(5);
+      expect(data.offset).toBe(0);
+      expect(data.stats).toBeDefined();
+      expect(typeof data.stats.total).toBe('number');
+      expect(typeof data.stats.active).toBe('number');
+      expect(typeof data.stats.paused).toBe('number');
+    });
+
+    it('refuse le déclenchement immédiat d une tâche cron si la destination cible est inactive (400)', async () => {
+      // 1. Récupérer un admin
+      const adminRes = await query(`SELECT id, email FROM users WHERE role = 'ADMIN' LIMIT 1`);
+      const adminToken = app.jwt.sign({ id: adminRes.rows[0].id, email: adminRes.rows[0].email, role: 'ADMIN' });
+      const adminCookie = `token=${adminToken}`;
+
+      // 2. Créer un endpoint inactif
+      const inactiveEp = await query(
+        `INSERT INTO endpoints (name, url, secret, is_active)
+         VALUES ('Inactive Scheduler Ep', 'https://example.com/inactive', 'whsec_inactive12345678', false)
+         RETURNING id`
+      );
+      const epId = inactiveEp.rows[0].id;
+
+      // 3. Créer une tâche cron sur cet endpoint
+      const schedRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/schedules',
+        headers: { cookie: adminCookie },
+        payload: {
+          endpoint_id: epId,
+          name: 'Schedule Inactive Target',
+          cron_expression: '0 12 * * *',
+          event_type: 'cron.inactive',
+        },
+      });
+      expect(schedRes.statusCode).toBe(201);
+      const schedData = JSON.parse(schedRes.body);
+      const scheduleId = schedData.schedule.id;
+
+      // 4. Tenter le déclenchement manuel
+      const trigRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/schedules/${scheduleId}/trigger`,
+        headers: { cookie: adminCookie },
+      });
+
+      expect(trigRes.statusCode).toBe(400);
+      const trigData = JSON.parse(trigRes.body);
+      expect(trigData.error.code).toBe('ENDPOINT_INACTIVE');
+
+      // Nettoyage
+      await query(`DELETE FROM schedules WHERE id = $1`, [scheduleId]);
+      await query(`DELETE FROM endpoints WHERE id = $1`, [epId]);
+    });
   });
 
   describe('Events Replay Forbidden for VIEWER', () => {

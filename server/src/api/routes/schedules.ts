@@ -27,19 +27,87 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
 
   /**
    * GET /api/v1/schedules
-   * Liste toutes les tâches planifiées récurrentes.
+   * Liste les tâches planifiées récurrentes avec pagination, recherche et filtres de statut.
    */
   fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
-    const sql = `
-      SELECT s.id, s.endpoint_id, ep.name as endpoint_name, ep.url as endpoint_url,
+    const q = request.query as {
+      limit?: string;
+      offset?: string;
+      search?: string;
+      is_active?: string;
+      all?: string;
+    };
+
+    const isAll = q.all === 'true';
+    const limit = Math.min(Math.max(parseInt(q.limit || '20', 10) || 20, 1), 100);
+    const offset = Math.max(parseInt(q.offset || '0', 10) || 0, 0);
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (q.search && q.search.trim()) {
+      values.push(`%${q.search.trim()}%`);
+      conditions.push(`(
+        s.name ILIKE $${values.length} OR
+        s.event_type ILIKE $${values.length} OR
+        ep.name ILIKE $${values.length} OR
+        ep.url ILIKE $${values.length}
+      )`);
+    }
+
+    if (q.is_active !== undefined && (q.is_active === 'true' || q.is_active === 'false')) {
+      values.push(q.is_active === 'true');
+      conditions.push(`s.is_active = $${values.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Calcul du total filtré
+    const countSql = `
+      SELECT COUNT(*)::int as count
+      FROM schedules s
+      JOIN endpoints ep ON s.endpoint_id = ep.id
+      ${whereClause}
+    `;
+    const countRes = await query<{ count: number }>(countSql, values);
+    const total = countRes.rows[0]?.count || 0;
+
+    // Statistiques globales
+    const statsSql = `
+      SELECT
+        COUNT(*)::int as total,
+        COUNT(*) FILTER (WHERE s.is_active = true)::int as active,
+        COUNT(*) FILTER (WHERE s.is_active = false)::int as paused
+      FROM schedules s
+    `;
+    const statsRes = await query<{ total: number; active: number; paused: number }>(statsSql);
+    const stats = statsRes.rows[0] || { total: 0, active: 0, paused: 0 };
+
+    let sql = `
+      SELECT s.id, s.endpoint_id, ep.name as endpoint_name, ep.url as endpoint_url, ep.is_active as endpoint_is_active,
              s.name, s.cron_expression, s.event_type, s.payload, s.is_active,
              s.last_run_at, s.next_run_at, s.created_at, s.updated_at
       FROM schedules s
       JOIN endpoints ep ON s.endpoint_id = ep.id
+      ${whereClause}
       ORDER BY s.created_at DESC
     `;
-    const { rows } = await query(sql);
-    return reply.send({ schedules: rows });
+
+    if (!isAll) {
+      values.push(limit);
+      sql += ` LIMIT $${values.length}`;
+      values.push(offset);
+      sql += ` OFFSET $${values.length}`;
+    }
+
+    const { rows } = await query(sql, values);
+    return reply.send({
+      schedules: rows,
+      total,
+      limit: isAll ? total : limit,
+      offset: isAll ? 0 : offset,
+      stats,
+    });
   });
 
   /**
@@ -232,6 +300,11 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
     const epRes = await query('SELECT id, is_active FROM endpoints WHERE id = $1', [schedule.endpoint_id]);
     if (epRes.rows.length === 0) {
       return reply.status(404).send({ error: { code: 'ENDPOINT_NOT_FOUND', message: 'La destination associée n existe plus.' } });
+    }
+    if (!epRes.rows[0].is_active) {
+      return reply.status(400).send({
+        error: { code: 'ENDPOINT_INACTIVE', message: 'Impossible de déclencher la tâche : la destination cible est désactivée.' },
+      });
     }
 
     const insertEventSql = `
