@@ -11,10 +11,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const isLoginPage = to.path === '/login';
 
   if (!isAuthenticated.value && !isLoginPage) {
-    return navigateTo('/login');
+    return navigateTo({
+      path: '/login',
+      query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
+    });
   }
 
   if (isAuthenticated.value && isLoginPage) {
-    return navigateTo('/');
+    const redirectParam = (to.query.redirect as string) || '/';
+    const safeTarget = redirectParam.startsWith('/') && !redirectParam.startsWith('//') ? redirectParam : '/';
+    return navigateTo(safeTarget);
   }
 });
