@@ -42,17 +42,52 @@
 
     <!-- Barre de Filtrage & Recherche Haute Précision -->
     <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 space-y-3">
-      <!-- Ligne Principale : Segmented Control & Recherche/Destination -->
-      <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
-        <!-- Piste Segmentée Encastrée pour le Statut -->
-        <div class="inline-flex items-center gap-1 bg-[#090b0e] p-1 rounded-lg border border-[#21262d] text-xs font-mono overflow-x-auto shrink-0 shadow-inner">
-          <!-- En-tête explicite de filtrage avec icône entonnoir -->
-          <div class="flex items-center gap-1.5 px-2.5 py-1 text-[#6e7681] text-[11px] font-medium uppercase tracking-wider select-none shrink-0 border-r border-[#21262d] mr-0.5">
+      <!-- Ligne 1 : Barre de Recherche extensible + Sélecteur de Destination -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <!-- Champ de Recherche extensible -->
+        <div class="relative flex-1">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-3.5 h-3.5 text-[#6e7681] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            v-model="searchQuery"
+            placeholder="Rechercher par identifiant UUID, type d'événement ou clé d'idempotence..."
+            @keyup.enter="handleSearchSubmit"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-8 pr-8 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none transition shadow-inner"
+          />
+          <button
+            v-if="searchQuery"
+            @click="clearSearch"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#f0f6fc] p-0.5 rounded hover:bg-[#21262d] transition cursor-pointer"
+            title="Effacer la recherche"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <!-- Sélecteur de Destination avec icône -->
+        <div class="relative w-full sm:w-64 shrink-0">
+          <UIcon name="i-heroicons-paper-airplane" class="w-3.5 h-3.5 text-[#6e7681] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <select
+            v-model="selectedEndpoint"
+            @change="handleEndpointChange"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-8 pr-3 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer transition shadow-inner"
+          >
+            <option value="">Toutes les destinations</option>
+            <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
+              {{ ep.name }}
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Ligne 2 : Piste Segmentée des Statuts & Compteur de Résultats -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 pt-2 border-t border-[#21262d]/60">
+        <!-- Piste Segmentée Encastrée -->
+        <div class="inline-flex flex-wrap items-center gap-1 bg-[#090b0e] p-1 rounded-lg border border-[#21262d] text-xs font-mono shadow-inner">
+          <div class="flex items-center gap-1.5 px-2 py-0.5 text-[#6e7681] text-[11px] font-medium uppercase tracking-wider select-none shrink-0 border-r border-[#21262d] mr-0.5 pr-2">
             <UIcon name="i-heroicons-funnel" class="w-3.5 h-3.5 text-emerald-400" />
-            <span class="font-semibold text-[#8b949e]">Filtrer par statut</span>
+            <span class="font-semibold text-[#8b949e]">Statut</span>
           </div>
 
-          <!-- Segments de Statuts -->
           <button
             v-for="tab in statusTabs"
             :key="tab.value"
@@ -67,40 +102,9 @@
           </button>
         </div>
 
-        <!-- Outils de recherche et de ciblage -->
-        <div class="flex flex-col sm:flex-row items-center gap-2">
-          <!-- Champ de Recherche avec Icône Loupe et Bouton Clear -->
-          <div class="relative w-full sm:w-64">
-            <UIcon name="i-heroicons-magnifying-glass" class="w-3.5 h-3.5 text-[#6e7681] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              v-model="searchQuery"
-              placeholder="UUID, type, clé d'idempotence..."
-              @keyup.enter="handleSearchSubmit"
-              class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-8 pr-8 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none transition"
-            />
-            <button
-              v-if="searchQuery"
-              @click="clearSearch"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#f0f6fc] p-0.5 rounded hover:bg-[#21262d] transition cursor-pointer"
-              title="Effacer la recherche"
-            >
-              <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <!-- Sélecteur de Destination -->
-          <div class="relative w-full sm:w-auto">
-            <select
-              v-model="selectedEndpoint"
-              @change="handleEndpointChange"
-              class="w-full sm:w-auto bg-[#161b22] border border-[#30363d] rounded-md px-3 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer transition"
-            >
-              <option value="">Toutes les destinations</option>
-              <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
-                {{ ep.name }}
-              </option>
-            </select>
-          </div>
+        <!-- Indicateur discret de volume répertorié -->
+        <div class="text-[11px] font-mono text-[#6e7681] self-center md:self-auto">
+          <span class="text-[#f0f6fc] font-semibold">{{ totalEvents }}</span> événement{{ totalEvents > 1 ? 's' : '' }} répertorié{{ totalEvents > 1 ? 's' : '' }}
         </div>
       </div>
 
@@ -158,11 +162,6 @@
             >
               <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
             </button>
-          </span>
-
-          <!-- Compteur de résultats filtrés -->
-          <span class="text-[11px] text-[#8b949e]">
-            ({{ totalEvents }} résultat{{ totalEvents > 1 ? 's' : '' }})
           </span>
         </div>
 
@@ -538,10 +537,10 @@ const sendingDemo = ref(false);
 
 const statusTabs = [
   { label: 'Tous', value: '' },
-  { label: 'Livrés avec succès', value: 'DELIVERED', dotClass: 'bg-emerald-400' },
-  { label: 'En attente / Réessai', value: 'PENDING', dotClass: 'bg-amber-400 animate-pulse' },
+  { label: 'Livrés', value: 'DELIVERED', dotClass: 'bg-emerald-400' },
+  { label: 'En attente', value: 'PENDING', dotClass: 'bg-amber-400 animate-pulse' },
   { label: 'Lettres mortes (DLQ)', value: 'DEAD_LETTER', dotClass: 'bg-rose-400' },
-  { label: 'Échecs définitifs', value: 'FAILED', dotClass: 'bg-red-500' },
+  { label: 'Échecs', value: 'FAILED', dotClass: 'bg-red-500' },
 ];
 
 const hasActiveFilters = computed(() => {
