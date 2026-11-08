@@ -40,45 +40,140 @@
       </div>
     </div>
 
-    <!-- Filtres d'état, Recherche & Destination -->
-    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3 justify-between">
-      <!-- Filtres d'état segmentés en langage humain -->
-      <div class="flex flex-wrap items-center gap-1 font-mono text-xs">
-        <button
-          v-for="tab in statusTabs"
-          :key="tab.value"
-          @click="filterStatus = tab.value; offset = 0; fetchEvents()"
-          class="px-2.5 py-1 rounded text-[11px] font-medium transition cursor-pointer flex items-center gap-1.5"
-          :class="filterStatus === tab.value
-            ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold'
-            : 'text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22]/40'"
-        >
-          <span v-if="tab.dotClass" class="w-1.5 h-1.5 rounded-full" :class="tab.dotClass"></span>
-          <span>{{ tab.label }}</span>
-        </button>
-      </div>
+    <!-- Barre de Filtrage & Recherche Haute Précision -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 space-y-3">
+      <!-- Ligne Principale : Segmented Control & Recherche/Destination -->
+      <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+        <!-- Piste Segmentée Encastrée pour le Statut -->
+        <div class="inline-flex items-center gap-1 bg-[#090b0e] p-1 rounded-lg border border-[#21262d] text-xs font-mono overflow-x-auto shrink-0 shadow-inner">
+          <!-- En-tête explicite de filtrage avec icône entonnoir -->
+          <div class="flex items-center gap-1.5 px-2.5 py-1 text-[#6e7681] text-[11px] font-medium uppercase tracking-wider select-none shrink-0 border-r border-[#21262d] mr-0.5">
+            <UIcon name="i-heroicons-funnel" class="w-3.5 h-3.5 text-emerald-400" />
+            <span class="font-semibold text-[#8b949e]">Filtrer par statut</span>
+          </div>
 
-      <!-- Recherche & Sélecteur d'Endpoint -->
-      <div class="flex flex-col sm:flex-row items-center gap-2">
-        <div class="relative w-full sm:w-64">
-          <input
-            v-model="searchQuery"
-            placeholder="Rechercher (UUID, type, clé)..."
-            @keyup.enter="offset = 0; fetchEvents()"
-            class="w-full bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none"
-          />
+          <!-- Segments de Statuts -->
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            @click="selectStatusFilter(tab.value)"
+            class="px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer flex items-center gap-1.5 shrink-0"
+            :class="filterStatus === tab.value
+              ? 'bg-[#1c2128] text-[#f0f6fc] border border-[#30363d] shadow-xs font-semibold'
+              : 'text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22]/70 border border-transparent'"
+          >
+            <span v-if="tab.dotClass" class="w-1.5 h-1.5 rounded-full" :class="tab.dotClass"></span>
+            <span>{{ tab.label }}</span>
+          </button>
         </div>
 
-        <select
-          v-model="selectedEndpoint"
-          @change="offset = 0; fetchEvents()"
-          class="w-full sm:w-auto bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer"
+        <!-- Outils de recherche et de ciblage -->
+        <div class="flex flex-col sm:flex-row items-center gap-2">
+          <!-- Champ de Recherche avec Icône Loupe et Bouton Clear -->
+          <div class="relative w-full sm:w-64">
+            <UIcon name="i-heroicons-magnifying-glass" class="w-3.5 h-3.5 text-[#6e7681] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              v-model="searchQuery"
+              placeholder="UUID, type, clé d'idempotence..."
+              @keyup.enter="handleSearchSubmit"
+              class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-8 pr-8 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none transition"
+            />
+            <button
+              v-if="searchQuery"
+              @click="clearSearch"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#f0f6fc] p-0.5 rounded hover:bg-[#21262d] transition cursor-pointer"
+              title="Effacer la recherche"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <!-- Sélecteur de Destination -->
+          <div class="relative w-full sm:w-auto">
+            <select
+              v-model="selectedEndpoint"
+              @change="handleEndpointChange"
+              class="w-full sm:w-auto bg-[#161b22] border border-[#30363d] rounded-md px-3 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer transition"
+            >
+              <option value="">Toutes les destinations</option>
+              <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
+                {{ ep.name }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bandeau récapitulatif des Filtres Actifs (s'affiche uniquement si un filtre est actif) -->
+      <div v-if="hasActiveFilters" class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#21262d] text-xs font-mono">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            Filtres actifs :
+          </span>
+
+          <!-- Badge Statut actif -->
+          <span
+            v-if="filterStatus"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Statut :</span>
+            <span class="font-medium">{{ selectedStatusLabel }}</span>
+            <button
+              @click="clearStatusFilter"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Retirer ce filtre"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <!-- Badge Destination active -->
+          <span
+            v-if="selectedEndpoint"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Destination :</span>
+            <span class="font-medium">{{ selectedEndpointName }}</span>
+            <button
+              @click="clearEndpointFilter"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Retirer ce filtre"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <!-- Badge Recherche active -->
+          <span
+            v-if="searchQuery.trim()"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Recherche :</span>
+            <span class="font-medium truncate max-w-[150px]">"{{ searchQuery.trim() }}"</span>
+            <button
+              @click="clearSearch"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Effacer la recherche"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <!-- Compteur de résultats filtrés -->
+          <span class="text-[11px] text-[#8b949e]">
+            ({{ totalEvents }} résultat{{ totalEvents > 1 ? 's' : '' }})
+          </span>
+        </div>
+
+        <!-- Bouton Tout réinitialiser -->
+        <button
+          @click="resetAllFilters"
+          class="px-2 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] text-[11px] flex items-center gap-1.5 transition cursor-pointer"
         >
-          <option value="">Toutes les destinations</option>
-          <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
-            {{ ep.name }}
-          </option>
-        </select>
+          <UIcon name="i-heroicons-arrow-path" class="w-3 h-3" />
+          <span>Réinitialiser tous les filtres</span>
+        </button>
       </div>
     </div>
 
@@ -97,14 +192,29 @@
         </div>
         <div>
           <h3 class="text-sm font-semibold text-[#f0f6fc]">
-            {{ searchQuery || filterStatus || selectedEndpoint ? 'Aucun événement ne correspond à vos filtres' : 'Aucun webhook ingéré pour le moment' }}
+            {{ hasActiveFilters ? 'Aucun événement ne correspond à vos filtres' : 'Aucun webhook ingéré pour le moment' }}
           </h3>
           <p class="text-xs text-[#8b949e] mt-1.5 leading-relaxed">
-            Pour envoyer un webhook à EventOps, votre backend appelle l'API d'ingestion avec votre clé d'API. EventOps l'enregistre de manière atomique et l'expédie immédiatement vers la destination choisie.
+            <template v-if="hasActiveFilters">
+              Aucun webhook ne correspond aux critères sélectionnés. Essayez d'ajuster le statut, la destination ou d'effacer les mots-clés de recherche.
+            </template>
+            <template v-else>
+              Pour envoyer un webhook à EventOps, votre backend appelle l'API d'ingestion avec votre clé d'API. EventOps l'enregistre de manière atomique et l'expédie immédiatement vers la destination choisie.
+            </template>
           </p>
         </div>
 
-        <div v-if="endpoints.length > 0" class="pt-2">
+        <div v-if="hasActiveFilters" class="pt-2">
+          <button
+            @click="resetAllFilters"
+            class="px-3.5 py-1.5 rounded-md bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] text-xs font-mono inline-flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
+            <span>Réinitialiser les filtres</span>
+          </button>
+        </div>
+
+        <div v-else-if="endpoints.length > 0" class="pt-2">
           <button
             @click="sendDemoWebhook"
             :disabled="sendingDemo"
@@ -428,11 +538,68 @@ const sendingDemo = ref(false);
 
 const statusTabs = [
   { label: 'Tous', value: '' },
-  { label: 'Livrés (Succès)', value: 'DELIVERED', dotClass: 'bg-emerald-400' },
-  { label: 'En attente (Retrying)', value: 'PENDING', dotClass: 'bg-amber-400 animate-pulse' },
-  { label: 'Lettre Morte (DLQ)', value: 'DEAD_LETTER', dotClass: 'bg-rose-400' },
-  { label: 'Échecs', value: 'FAILED', dotClass: 'bg-red-500' },
+  { label: 'Livrés avec succès', value: 'DELIVERED', dotClass: 'bg-emerald-400' },
+  { label: 'En attente / Réessai', value: 'PENDING', dotClass: 'bg-amber-400 animate-pulse' },
+  { label: 'Lettres mortes (DLQ)', value: 'DEAD_LETTER', dotClass: 'bg-rose-400' },
+  { label: 'Échecs définitifs', value: 'FAILED', dotClass: 'bg-red-500' },
 ];
+
+const hasActiveFilters = computed(() => {
+  return !!(filterStatus.value || selectedEndpoint.value || searchQuery.value.trim());
+});
+
+const selectedStatusLabel = computed(() => {
+  const tab = statusTabs.find(t => t.value === filterStatus.value);
+  return tab ? tab.label : filterStatus.value;
+});
+
+const selectedEndpointName = computed(() => {
+  if (!selectedEndpoint.value) return '';
+  const ep = endpoints.value.find((e: any) => e.id === selectedEndpoint.value);
+  return ep ? ep.name : selectedEndpoint.value;
+});
+
+const selectStatusFilter = (val: string) => {
+  filterStatus.value = val;
+  offset.value = 0;
+  fetchEvents();
+};
+
+const handleSearchSubmit = () => {
+  offset.value = 0;
+  fetchEvents();
+};
+
+const clearSearch = () => {
+  searchQuery.value = '';
+  offset.value = 0;
+  fetchEvents();
+};
+
+const handleEndpointChange = () => {
+  offset.value = 0;
+  fetchEvents();
+};
+
+const clearStatusFilter = () => {
+  filterStatus.value = '';
+  offset.value = 0;
+  fetchEvents();
+};
+
+const clearEndpointFilter = () => {
+  selectedEndpoint.value = '';
+  offset.value = 0;
+  fetchEvents();
+};
+
+const resetAllFilters = () => {
+  filterStatus.value = '';
+  selectedEndpoint.value = '';
+  searchQuery.value = '';
+  offset.value = 0;
+  fetchEvents();
+};
 
 const fetchEvents = async () => {
   try {
@@ -668,6 +835,16 @@ const formatDate = (isoStr: string) => {
 };
 
 onMounted(async () => {
+  if (route.query.status && typeof route.query.status === 'string') {
+    filterStatus.value = route.query.status;
+  }
+  if (route.query.endpoint_id && typeof route.query.endpoint_id === 'string') {
+    selectedEndpoint.value = route.query.endpoint_id;
+  }
+  if (route.query.search && typeof route.query.search === 'string') {
+    searchQuery.value = route.query.search;
+  }
+
   await fetchEndpoints();
   if (route.query.id) {
     openEventDetails(route.query.id as string);
