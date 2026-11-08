@@ -92,6 +92,24 @@ describe('RBAC Route Restrictions & Privilege Separation', () => {
 
       expect(res.statusCode).toBe(403);
     });
+
+    it('permet la consultation paginée des endpoints avec stats globales et recherche', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/endpoints?limit=10&offset=0&search=Dummy',
+        headers: { cookie: viewerCookie },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = JSON.parse(res.body);
+      expect(Array.isArray(data.endpoints)).toBe(true);
+      expect(typeof data.total).toBe('number');
+      expect(data.limit).toBe(10);
+      expect(data.offset).toBe(0);
+      expect(data.stats).toBeDefined();
+      expect(typeof data.stats.total).toBe('number');
+      expect(typeof data.stats.closed).toBe('number');
+    });
   });
 
   describe('Schedules Mutations Forbidden for VIEWER', () => {

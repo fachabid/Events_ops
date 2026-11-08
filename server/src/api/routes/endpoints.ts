@@ -29,19 +29,101 @@ export async function endpointRoutes(fastify: FastifyInstance) {
   /**
    * GET /api/v1/endpoints
    * Liste toutes les destinations avec l'état de leur coupe-circuit associé.
+   * Supporte la pagination, la recherche textuelle (nom/url) et les filtres d'état.
    */
-  fastify.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
-    const sql = `
+  fastify.get<{
+    Querystring: {
+      limit?: string;
+      offset?: string;
+      search?: string;
+      circuit_state?: string;
+      is_active?: string;
+      all?: string;
+    };
+  }>('/', async (request, reply) => {
+    const { search, circuit_state, is_active, all } = request.query;
+    const limitNum = request.query.limit
+      ? Math.max(1, Math.min(100, parseInt(request.query.limit, 10) || 20))
+      : (all === 'true' ? null : 20);
+    const offsetNum = request.query.offset ? Math.max(0, parseInt(request.query.offset, 10) || 0) : 0;
+
+    // 1. Calcul des statistiques globales indépendantes des filtres
+    const statsSql = `
+      SELECT 
+        COUNT(*)::int as total,
+        COUNT(*) FILTER (WHERE e.is_active = true)::int as active,
+        COUNT(*) FILTER (WHERE COALESCE(cb.state, 'CLOSED') = 'CLOSED')::int as closed,
+        COUNT(*) FILTER (WHERE COALESCE(cb.state, 'CLOSED') = 'OPEN')::int as tripped
+      FROM endpoints e
+      LEFT JOIN circuit_breakers cb ON e.id = cb.endpoint_id
+    `;
+    const statsRes = await query(statsSql);
+    const stats = statsRes.rows[0] || { total: 0, active: 0, closed: 0, tripped: 0 };
+
+    // 2. Construction dynamique des filtres
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (search && search.trim()) {
+      values.push(`%${search.trim()}%`);
+      conditions.push(`(e.name ILIKE $${values.length} OR e.url ILIKE $${values.length})`);
+    }
+
+    if (circuit_state && ['CLOSED', 'OPEN', 'HALF_OPEN'].includes(circuit_state)) {
+      values.push(circuit_state);
+      conditions.push(`COALESCE(cb.state, 'CLOSED') = $${values.length}`);
+    }
+
+    if (is_active !== undefined && (is_active === 'true' || is_active === 'false')) {
+      values.push(is_active === 'true');
+      conditions.push(`e.is_active = $${values.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // 3. Décompte total filtré
+    const countSql = `
+      SELECT COUNT(*)::int as count
+      FROM endpoints e
+      LEFT JOIN circuit_breakers cb ON e.id = cb.endpoint_id
+      ${whereClause}
+    `;
+    const countRes = await query(countSql, values);
+    const total = countRes.rows[0]?.count || 0;
+
+    // 4. Récupération paginée des résultats
+    let querySql = `
       SELECT e.id, e.name, e.url, e.secret, e.is_active, e.created_at, e.updated_at,
              COALESCE(cb.state, 'CLOSED') as circuit_state,
              COALESCE(cb.consecutive_failures, 0) as consecutive_failures,
              cb.last_failure_at, cb.opened_at, cb.next_probe_at
       FROM endpoints e
       LEFT JOIN circuit_breakers cb ON e.id = cb.endpoint_id
+      ${whereClause}
       ORDER BY e.created_at DESC
     `;
-    const { rows } = await query(sql);
-    return reply.send({ endpoints: rows });
+
+    if (limitNum !== null) {
+      values.push(limitNum);
+      querySql += ` LIMIT $${values.length}`;
+      values.push(offsetNum);
+      querySql += ` OFFSET $${values.length}`;
+    }
+
+    const { rows } = await query(querySql, values);
+
+    return reply.send({
+      endpoints: rows,
+      total,
+      limit: limitNum ?? total,
+      offset: offsetNum,
+      stats: {
+        total: stats.total,
+        active: stats.active,
+        closed: stats.closed,
+        tripped: stats.tripped,
+      },
+    });
   });
 
   /**
