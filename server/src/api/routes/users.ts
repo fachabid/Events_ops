@@ -23,15 +23,80 @@ const resetPasswordSchema = z.object({
 });
 
 export async function userRoutes(fastify: FastifyInstance) {
-  // 1. Lister les utilisateurs (Tous les opérateurs connectés ont la visibilité)
-  fastify.get('/', { preHandler: [requireSession] }, async (_request: FastifyRequest, reply: FastifyReply) => {
-    const sql = `
+  // 1. Lister les utilisateurs avec pagination, recherche, filtres et métriques globales
+  fastify.get('/', { preHandler: [requireSession] }, async (request: FastifyRequest, reply: FastifyReply) => {
+    const q = request.query as {
+      limit?: string;
+      offset?: string;
+      search?: string;
+      role?: string;
+      is_active?: string;
+      all?: string;
+    };
+
+    const isAll = q.all === 'true';
+    const limit = Math.min(Math.max(parseInt(q.limit || '20', 10) || 20, 1), 100);
+    const offset = Math.max(parseInt(q.offset || '0', 10) || 0, 0);
+
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (q.search && q.search.trim()) {
+      values.push(`%${q.search.trim()}%`);
+      conditions.push(`(name ILIKE $${values.length} OR email ILIKE $${values.length})`);
+    }
+
+    if (q.role && ['ADMIN', 'OPERATOR', 'VIEWER'].includes(q.role)) {
+      values.push(q.role);
+      conditions.push(`role = $${values.length}`);
+    }
+
+    if (q.is_active !== undefined && (q.is_active === 'true' || q.is_active === 'false')) {
+      values.push(q.is_active === 'true');
+      conditions.push(`is_active = $${values.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countSql = `SELECT COUNT(*)::int as count FROM users ${whereClause}`;
+    const countRes = await query<{ count: number }>(countSql, values);
+    const total = countRes.rows[0]?.count || 0;
+
+    const statsSql = `
+      SELECT
+        COUNT(*)::int as total,
+        COUNT(*) FILTER (WHERE role = 'ADMIN')::int as admins,
+        COUNT(*) FILTER (WHERE role = 'OPERATOR')::int as operators,
+        COUNT(*) FILTER (WHERE role = 'VIEWER')::int as viewers,
+        COUNT(*) FILTER (WHERE is_active = true)::int as active,
+        COUNT(*) FILTER (WHERE is_active = false)::int as inactive
+      FROM users
+    `;
+    const statsRes = await query<{ total: number; admins: number; operators: number; viewers: number; active: number; inactive: number }>(statsSql);
+    const stats = statsRes.rows[0] || { total: 0, admins: 0, operators: 0, viewers: 0, active: 0, inactive: 0 };
+
+    let sql = `
       SELECT id, email, name, role, is_active, last_login_at, created_at, updated_at
       FROM users
+      ${whereClause}
       ORDER BY created_at DESC
     `;
-    const res = await query(sql);
-    return reply.send({ users: res.rows });
+
+    if (!isAll) {
+      values.push(limit);
+      sql += ` LIMIT $${values.length}`;
+      values.push(offset);
+      sql += ` OFFSET $${values.length}`;
+    }
+
+    const res = await query(sql, values);
+    return reply.send({
+      users: res.rows,
+      total,
+      limit: isAll ? total : limit,
+      offset: isAll ? 0 : offset,
+      stats,
+    });
   });
 
   // 2. Créer un nouvel utilisateur (ADMIN uniquement)

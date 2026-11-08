@@ -56,8 +56,29 @@ describe('User Management Routes (/api/v1/users)', () => {
     const body = JSON.parse(res.body);
     expect(Array.isArray(body.users)).toBe(true);
     expect(body.users.length).toBeGreaterThan(0);
+    expect(typeof body.total).toBe('number');
+    expect(typeof body.limit).toBe('number');
+    expect(typeof body.offset).toBe('number');
+    expect(body.stats).toBeDefined();
+    expect(typeof body.stats.admins).toBe('number');
+    expect(typeof body.stats.operators).toBe('number');
     // Vérifier qu'aucun password_hash n'est exposé
     expect(body.users[0].password_hash).toBeUndefined();
+  });
+
+  it('GET /api/v1/users supporte la pagination, la recherche et le filtre par rôle', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/users?limit=5&offset=0&role=ADMIN',
+      headers: { cookie: adminCookie },
+    });
+
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.limit).toBe(5);
+    expect(body.offset).toBe(0);
+    expect(Array.isArray(body.users)).toBe(true);
+    expect(body.users.every((u: any) => u.role === 'ADMIN')).toBe(true);
   });
 
   it('POST /api/v1/users refuse la création si l utilisateur n est pas ADMIN', async () => {
