@@ -1,36 +1,41 @@
 <template>
   <div class="space-y-6">
     <!-- Barre Supérieure d'Exploitation -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
       <div>
-        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
-          Vue d'ensemble opérationnelle
-          <span class="text-[10px] font-mono font-normal px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
-            SRE CONSOLE
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
+            Tour de Contrôle & Supervision
+          </h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+            SRE LIVE CONSOLE
           </span>
-        </h1>
-        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Surveillance du worker asynchrone, santé des circuits et flux temps réel</p>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-1 font-sans">
+          Moteur de livraison asynchrone, santé des disjoncteurs et télémétrie en temps réel via Server-Sent Events (SSE).
+        </p>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap font-mono">
         <!-- Rejouer la DLQ si présence d'erreurs -->
         <button
-          v-if="stats?.dlq_events > 0"
+          v-if="canOperate && (stats?.dlq_events > 0)"
           @click="handleReplayDlq"
           :disabled="replayingDlq"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+          class="text-xs px-3 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': replayingDlq }" />
-          <span>REJOUER DLQ ({{ stats.dlq_events }})</span>
+          <span>Rejouer la file DLQ ({{ stats.dlq_events }})</span>
         </button>
 
         <!-- Injecter un événement test -->
         <button
+          v-if="canOperate"
           @click="showTestModal = true"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition cursor-pointer"
+          class="text-xs px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
         >
-          <UIcon name="i-heroicons-paper-airplane" class="w-3.5 h-3.5 text-emerald-400" />
-          <span>INJECTER ÉVÉNEMENT</span>
+          <UIcon name="i-heroicons-paper-airplane" class="w-3.5 h-3.5" />
+          <span>Injecter un webhook test</span>
         </button>
 
         <!-- Rafraîchir -->
@@ -45,61 +50,146 @@
       </div>
     </div>
 
-    <!-- Bandeau de Télémétrie SRE (Bande Unifiée Compacte) -->
+    <!-- Diagnostic Global de Santé du Système (Diagnostic Banner) -->
+    <div
+      class="p-3.5 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans transition"
+      :class="isSystemHealthy
+        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'"
+    >
+      <div class="flex items-center gap-2.5">
+        <div
+          class="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+          :class="isSystemHealthy ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'"
+        >
+          <UIcon :name="isSystemHealthy ? 'i-heroicons-check-circle' : 'i-heroicons-exclamation-triangle'" class="w-4 h-4" />
+        </div>
+        <div>
+          <span class="font-bold text-[#f0f6fc] text-xs">
+            {{ isSystemHealthy ? 'Tous les systèmes de distribution sont nominaux' : 'Attention : Événements en souffrance ou disjoncteur activé' }}
+          </span>
+          <p class="text-[11px] text-[#8b949e] mt-0.5">
+            {{ isSystemHealthy
+              ? `Taux de réussite de ${stats?.success_rate_percent ?? 100}% — Aucune coupure de disjoncteur détectée.`
+              : `${stats?.dlq_events ?? 0} webhooks en échec critique, ${stats?.tripped_circuits ?? 0} cible protégée par disjoncteur.` }}
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <NuxtLink
+          to="/endpoints"
+          class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] text-[11px] font-mono flex items-center gap-1 transition"
+        >
+          <span>Gérer les destinations</span>
+          <UIcon name="i-heroicons-arrow-right" class="w-3 h-3" />
+        </NuxtLink>
+      </div>
+    </div>
+
+    <!-- Guide de Prise en Main Rapide (Masquable) -->
+    <div v-if="showQuickstart && (stats?.total_events ?? 0) < 5" class="p-4 rounded-lg bg-[#0d1117] border border-[#30363d] text-xs font-sans space-y-3 relative">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-[#f0f6fc] flex items-center gap-2">
+          <UIcon name="i-heroicons-rocket-launch" class="w-4 h-4 text-emerald-400" />
+          <span>Guide de Démarrage Rapide : Expédiez votre premier webhook</span>
+        </h3>
+        <button @click="showQuickstart = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-0.5" title="Masquer le guide">
+          <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        <div class="p-3 bg-[#161b22]/60 rounded border border-[#21262d] space-y-1">
+          <div class="font-mono text-emerald-400 font-bold text-[11px]">Étape 1</div>
+          <div class="font-semibold text-[#f0f6fc]">Déclarer une Destination</div>
+          <p class="text-[#8b949e] text-[11px] leading-relaxed">
+            Renseignez l'URL réceptrice où livrer vos webhooks. Un secret HMAC unique sera généré automatiquement.
+          </p>
+          <NuxtLink to="/endpoints" class="text-emerald-400 hover:underline text-[11px] block pt-1 font-mono">
+            Créer un endpoint ➔
+          </NuxtLink>
+        </div>
+
+        <div class="p-3 bg-[#161b22]/60 rounded border border-[#21262d] space-y-1">
+          <div class="font-mono text-emerald-400 font-bold text-[11px]">Étape 2</div>
+          <div class="font-semibold text-[#f0f6fc]">Générer une Clé d'API</div>
+          <p class="text-[#8b949e] text-[11px] leading-relaxed">
+            Créez une clé d'accès sécurisée pour autoriser vos microservices à injecter des événements dans la file.
+          </p>
+          <NuxtLink to="/api-keys" class="text-emerald-400 hover:underline text-[11px] block pt-1 font-mono">
+            Générer une clé ➔
+          </NuxtLink>
+        </div>
+
+        <div class="p-3 bg-[#161b22]/60 rounded border border-[#21262d] space-y-1">
+          <div class="font-mono text-emerald-400 font-bold text-[11px]">Étape 3</div>
+          <div class="font-semibold text-[#f0f6fc]">Tester l'Acheminement</div>
+          <p class="text-[#8b949e] text-[11px] leading-relaxed">
+            Utilisez le simulateur ci-dessus ou envoyez une requête HTTP cURL pour voir le flux réagir en temps réel.
+          </p>
+          <button @click="showTestModal = true" class="text-emerald-400 hover:underline text-[11px] block pt-1 font-mono cursor-pointer">
+            Ouvrir l'injecteur test ➔
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bandeau de Télémétrie SRE Unifié -->
     <div class="bg-[#0d1117] border border-[#21262d] rounded-lg divide-y md:divide-y-0 md:divide-x divide-[#21262d] grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 shadow-sm">
-      <!-- 1. Ingestion Totale -->
+      <!-- 1. Total Ingestion -->
       <div class="p-3.5">
         <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Total Ingestion</div>
         <div class="text-xl font-bold font-mono text-[#f0f6fc] mt-1 tabular-nums">{{ stats?.total_events ?? 0 }}</div>
-        <div class="text-[10px] font-mono text-[#8b949e] mt-0.5">202 Accepted</div>
+        <div class="text-[10px] font-sans text-[#8b949e] mt-0.5">Accusé de réception (202)</div>
       </div>
 
       <!-- 2. En cours / Backoff -->
       <div class="p-3.5">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">In-Flight / Retry</div>
+        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">En Cours / Réessai</div>
         <div
           class="text-xl font-bold font-mono mt-1 tabular-nums"
           :class="(stats?.pending_events ?? 0) > 0 ? 'text-amber-400' : 'text-[#f0f6fc]'"
         >
           {{ stats?.pending_events ?? 0 }}
         </div>
-        <div class="text-[10px] font-mono text-[#8b949e] mt-0.5">Backoff exponentiel</div>
+        <div class="text-[10px] font-sans text-[#8b949e] mt-0.5">Backoff progressif</div>
       </div>
 
       <!-- 3. Taux de Succès -->
       <div class="p-3.5">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Success Rate</div>
+        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Taux de Délivrabilité</div>
         <div class="text-xl font-bold font-mono text-emerald-400 mt-1 tabular-nums">
           {{ stats?.success_rate_percent ?? 100 }}%
         </div>
-        <div class="text-[10px] font-mono text-[#8b949e] mt-0.5">{{ stats?.delivered_events ?? 0 }} livrés (2xx)</div>
+        <div class="text-[10px] font-sans text-[#8b949e] mt-0.5">{{ stats?.delivered_events ?? 0 }} livrés (2xx)</div>
       </div>
 
-      <!-- 4. Latence Médiane -->
+      <!-- 4. Latence Moyenne -->
       <div class="p-3.5">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Avg Latency</div>
+        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Latence Réseau Moy.</div>
         <div class="text-xl font-bold font-mono text-sky-400 mt-1 tabular-nums">{{ stats?.avg_latency_ms ?? 0 }} ms</div>
-        <div class="text-[10px] font-mono text-[#8b949e] mt-0.5">Sur 100 derniers</div>
+        <div class="text-[10px] font-sans text-[#8b949e] mt-0.5">Sur les 100 derniers</div>
       </div>
 
       <!-- 5. Coupe-Circuits -->
       <div class="p-3.5">
-        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Circuit Breakers</div>
+        <div class="text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Disjoncteurs Ouverts</div>
         <div
           class="text-xl font-bold font-mono mt-1 tabular-nums"
           :class="stats?.tripped_circuits > 0 ? 'text-rose-400' : 'text-emerald-400'"
         >
           {{ stats?.tripped_circuits ?? 0 }}
         </div>
-        <div class="text-[10px] font-mono mt-0.5" :class="stats?.tripped_circuits > 0 ? 'text-rose-400 font-semibold' : 'text-[#8b949e]'">
-          {{ stats?.tripped_circuits > 0 ? 'CIRCUITS OUVERTS' : 'ALL HEALTHY' }}
+        <div class="text-[10px] font-sans mt-0.5 font-medium" :class="stats?.tripped_circuits > 0 ? 'text-rose-400 font-semibold' : 'text-[#8b949e]'">
+          {{ stats?.tripped_circuits > 0 ? 'Cibles coupées' : 'Toutes saines' }}
         </div>
       </div>
 
       <!-- 6. Dead Letter Queue -->
       <div class="p-3.5" :class="stats?.dlq_events > 0 ? 'bg-rose-950/20' : ''">
         <div class="text-[10px] font-mono uppercase tracking-wider" :class="stats?.dlq_events > 0 ? 'text-rose-400 font-bold' : 'text-[#6e7681]'">
-          DLQ Backlog
+          Lettres Mortes (DLQ)
         </div>
         <div
           class="text-xl font-bold font-mono mt-1 tabular-nums"
@@ -108,7 +198,7 @@
           {{ stats?.dlq_events ?? 0 }}
         </div>
         <div class="text-[10px] font-mono mt-0.5" :class="stats?.dlq_events > 0 ? 'text-rose-300 font-semibold' : 'text-[#6e7681]'">
-          {{ stats?.dlq_events > 0 ? 'Échecs épuisés' : 'Aucun échec bloqué' }}
+          {{ stats?.dlq_events > 0 ? 'Échecs définitifs' : 'Aucun rejet' }}
         </div>
       </div>
     </div>
@@ -119,11 +209,11 @@
       <div class="lg:col-span-2 space-y-3">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-[#f0f6fc]">Derniers Événements</span>
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-[#f0f6fc]">Derniers Webhooks Acheminés</span>
             <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">{{ recentEvents.length }}</span>
           </div>
           <NuxtLink to="/events" class="text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition">
-            <span>EXPLORATEUR COMPLET</span>
+            <span>Journal complet</span>
             <UIcon name="i-heroicons-arrow-right" class="w-3 h-3" />
           </NuxtLink>
         </div>
@@ -139,54 +229,55 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] font-mono text-[#6e7681] uppercase tracking-wider">
-                  <th class="py-2 px-3">Status</th>
-                  <th class="py-2 px-3">Type</th>
-                  <th class="py-2 px-3">Endpoint</th>
-                  <th class="py-2 px-3 text-right">Retries</th>
-                  <th class="py-2 px-3 text-right">Action</th>
+                  <th class="py-2.5 px-3">Statut</th>
+                  <th class="py-2.5 px-3">Type & UUID</th>
+                  <th class="py-2.5 px-3">Destination Cible</th>
+                  <th class="py-2.5 px-3 text-right">Essais</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#21262d] text-xs font-mono">
                 <tr
                   v-for="ev in recentEvents"
                   :key="ev.id"
-                  class="hover:bg-[#161b22]/50 transition group"
+                  class="hover:bg-[#161b22]/50 transition group cursor-pointer"
+                  @click="$router.push(`/events?id=${ev.id}`)"
                 >
-                  <!-- Status Tag -->
+                  <!-- Statut Humain (Indicateur Passif - Zéro confusion bouton) -->
                   <td class="py-2.5 px-3 whitespace-nowrap">
-                    <span
-                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-semibold border"
-                      :class="getStatusBadgeClass(ev.status)"
-                    >
-                      <span class="w-1.5 h-1.5 rounded-full" :class="getStatusDotClass(ev.status)"></span>
-                      {{ ev.status }}
-                    </span>
+                    <div class="inline-flex items-center gap-2 text-xs font-sans text-[#c9d1d9] cursor-default select-none">
+                      <span class="w-2 h-2 rounded-full shrink-0" :class="getStatusDotClass(ev.status)"></span>
+                      <span class="font-medium text-[11px]">{{ getStatusHumanLabel(ev.status) }}</span>
+                    </div>
                   </td>
 
                   <!-- Type & ID -->
                   <td class="py-2.5 px-3 min-w-[140px]">
-                    <div class="font-medium text-[#f0f6fc] text-xs truncate">{{ ev.event_type }}</div>
+                    <div class="font-bold text-[#f0f6fc] text-xs truncate">{{ ev.event_type }}</div>
                     <div class="text-[10px] text-[#6e7681] truncate">#{{ ev.id.slice(0, 8) }}</div>
                   </td>
 
                   <!-- Target Endpoint -->
                   <td class="py-2.5 px-3 text-[#8b949e] truncate max-w-[180px]">
-                    <span class="text-[#f0f6fc]">{{ ev.endpoint_name }}</span>
+                    <span class="text-[#f0f6fc] font-medium">{{ ev.endpoint_name }}</span>
                   </td>
 
                   <!-- Tentatives -->
-                  <td class="py-2.5 px-3 text-right text-[#8b949e] tabular-nums whitespace-nowrap">
-                    {{ ev.attempts_count }} / {{ ev.max_retries }}
+                  <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                    <span :class="ev.attempts_count >= ev.max_retries ? 'text-rose-400 font-bold' : 'text-[#8b949e]'">
+                      {{ ev.attempts_count }} / {{ ev.max_retries }}
+                    </span>
                   </td>
 
-                  <!-- Action -->
-                  <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                  <!-- Action Directe (Bouton Tactile Haut-Relief) -->
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
                     <NuxtLink
                       :to="`/events?id=${ev.id}`"
-                      class="text-[11px] font-mono text-[#8b949e] hover:text-emerald-400 inline-flex items-center gap-1 transition"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                      title="Inspecter le payload et les détails d'acheminement"
                     >
-                      <span>INSPECT</span>
-                      <UIcon name="i-heroicons-arrow-top-right-on-square" class="w-3 h-3" />
+                      <span>Inspecter</span>
+                      <UIcon name="i-heroicons-arrow-top-right-on-square" class="w-3.5 h-3.5 text-[#8b949e]" />
                     </NuxtLink>
                   </td>
                 </tr>
@@ -204,7 +295,7 @@
               <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
             </span>
-            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-[#f0f6fc]">Telemetry Feed</span>
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-[#f0f6fc]">Flux d'Envoi en Direct (SSE)</span>
           </div>
           <span class="text-[10px] font-mono text-[#6e7681]">{{ liveAttempts.length }} captures</span>
         </div>
@@ -213,29 +304,30 @@
           <div v-if="liveAttempts.length === 0" class="h-full flex flex-col items-center justify-center text-center p-6 text-[#6e7681]">
             <UIcon name="i-heroicons-signal" class="w-6 h-6 text-[#30363d] mb-2" />
             <div class="text-[#8b949e] text-xs font-mono">En attente d'expéditions...</div>
-            <div class="text-[10px] text-[#6e7681] mt-1">Le worker diffuse chaque essai HTTP en direct.</div>
+            <div class="text-[10px] text-[#6e7681] mt-1 font-sans">Le worker diffuse chaque essai HTTP en temps réel via Server-Sent Events.</div>
           </div>
 
           <transition-group name="list" tag="div" class="space-y-1.5">
             <div
               v-for="attempt in liveAttempts"
               :key="attempt.id || attempt.eventId + attempt.attemptNumber"
-              class="p-2 rounded bg-[#0d1117] border border-[#21262d] hover:border-[#30363d] transition"
+              class="p-2.5 rounded bg-[#0d1117] border border-[#21262d] hover:border-[#30363d] transition cursor-pointer"
+              @click="$router.push(`/events?id=${attempt.eventId}`)"
             >
               <div class="flex items-center justify-between gap-1 text-[11px]">
-                <span class="text-[#f0f6fc] font-semibold truncate">{{ attempt.eventType }}</span>
+                <span class="text-[#f0f6fc] font-bold truncate">{{ attempt.eventType }}</span>
                 <span
                   class="px-1.5 py-0.2 rounded text-[10px] font-bold border tabular-nums"
                   :class="getHttpStatusBadge(attempt.status)"
                 >
-                  {{ attempt.status ? `${attempt.status}` : 'ERR' }}
+                  {{ attempt.status ? `HTTP ${attempt.status}` : 'ERR RÉSEAU' }}
                 </span>
               </div>
 
               <div class="flex items-center justify-between text-[10px] text-[#6e7681] mt-1">
                 <span class="truncate max-w-[130px] text-[#8b949e]">{{ attempt.endpointName }}</span>
-                <span class="tabular-nums" :class="attempt.latencyMs > 500 ? 'text-amber-400' : 'text-emerald-400'">
-                  {{ attempt.latencyMs }}ms
+                <span class="tabular-nums font-semibold" :class="attempt.latencyMs > 500 ? 'text-amber-400' : 'text-emerald-400'">
+                  {{ attempt.latencyMs }} ms
                 </span>
               </div>
             </div>
@@ -246,28 +338,28 @@
 
     <!-- Modal d'Injection d'Événement Test -->
     <UModal v-model="showTestModal">
-      <div class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
+      <div class="p-6 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
         <div class="flex items-center justify-between border-b border-[#21262d] pb-3">
           <div class="flex items-center gap-2">
-            <div class="w-5 h-5 rounded bg-[#161b22] border border-[#30363d] flex items-center justify-center text-emerald-400">
-              <UIcon name="i-heroicons-paper-airplane" class="w-3 h-3" />
+            <div class="w-6 h-6 rounded bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <UIcon name="i-heroicons-paper-airplane" class="w-3.5 h-3.5" />
             </div>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-[#f0f6fc]">Injecter un webhook test</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#f0f6fc]">Injecter un Webhook Test</h3>
           </div>
           <button @click="showTestModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1">
             <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
           </button>
         </div>
 
-        <form @submit.prevent="handleSendTestEvent" class="space-y-3 text-xs">
+        <form @submit.prevent="handleSendTestEvent" class="space-y-4 text-xs font-sans">
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-[#8b949e] mb-1">Destination (Endpoint)</label>
+            <label class="block text-[11px] font-semibold text-[#f0f6fc] mb-1">Destination Cible (Endpoint)</label>
             <select
               v-model="testForm.endpointId"
-              class="w-full bg-[#161b22] border border-[#30363d] rounded p-2 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
+              class="w-full bg-[#161b22] border border-[#30363d] rounded p-2 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer"
               required
             >
-              <option value="" disabled>Sélectionner un endpoint cible...</option>
+              <option value="" disabled>Sélectionner un endpoint destinataire...</option>
               <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
                 {{ ep.name }} ({{ ep.url }})
               </option>
@@ -275,38 +367,38 @@
           </div>
 
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-[#8b949e] mb-1">Type d'Événement (event_type)</label>
+            <label class="block text-[11px] font-semibold text-[#f0f6fc] mb-1">Type d'Événement (event_type)</label>
             <input
               v-model="testForm.eventType"
-              placeholder="ex: order.created, invoice.paid"
-              class="w-full bg-[#161b22] border border-[#30363d] rounded p-2 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
+              placeholder="ex: order.created, invoice.paid, user.welcome"
+              class="w-full bg-[#161b22] border border-[#30363d] rounded p-2 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
               required
             />
           </div>
 
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-[#8b949e] mb-1">Payload JSON</label>
+            <label class="block text-[11px] font-semibold text-[#f0f6fc] mb-1">Charge Utile (JSON Payload)</label>
             <textarea
               v-model="testForm.payloadJson"
-              rows="4"
-              class="w-full bg-[#08090d] border border-[#30363d] rounded p-2 text-xs text-emerald-400 font-mono focus:border-emerald-500 focus:outline-none"
+              rows="5"
+              class="w-full bg-[#08090d] border border-[#30363d] rounded p-2.5 text-xs text-emerald-400 font-mono focus:border-emerald-500 focus:outline-none leading-relaxed"
             ></textarea>
           </div>
 
-          <div class="flex justify-end gap-2 pt-3 border-t border-[#21262d]">
+          <div class="flex justify-end gap-2 pt-3 border-t border-[#21262d] font-mono">
             <button
               type="button"
               @click="showTestModal = false"
-              class="px-3 py-1.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] text-xs font-mono transition cursor-pointer"
+              class="px-3.5 py-1.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] text-xs transition cursor-pointer"
             >
-              ANNULER
+              Annuler
             </button>
             <button
               type="submit"
               :disabled="sendingTest"
-              class="px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-semibold transition disabled:opacity-50 cursor-pointer"
+              class="px-4 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
             >
-              {{ sendingTest ? 'ENVOI...' : 'INJECTER (202 ACCEPTED)' }}
+              {{ sendingTest ? 'Injection en cours...' : 'Injecter dans la file' }}
             </button>
           </div>
         </form>
@@ -317,31 +409,52 @@
 
 <script setup lang="ts">
 const { apiFetch } = useApi();
-const { liveAttempts } = useEventsStream();
+const { canOperate } = useAuth();
 const toast = useToast();
 
 const stats = ref<any>(null);
 const loadingStats = ref(false);
+const replayingDlq = ref(false);
+
 const recentEvents = ref<any[]>([]);
 const loadingEvents = ref(false);
-const replayingDlq = ref(false);
 
 const endpoints = ref<any[]>([]);
 const showTestModal = ref(false);
 const sendingTest = ref(false);
+const showQuickstart = ref(true);
+
+const liveAttempts = ref<any[]>([]);
+let eventSource: EventSource | null = null;
+
 const testForm = reactive({
   endpointId: '',
-  eventType: 'payment.succeeded',
-  payloadJson: '{\n  "amount": 4900,\n  "currency": "EUR",\n  "customer_id": "cus_99482"\n}',
+  eventType: 'payment.success',
+  payloadJson: JSON.stringify(
+    {
+      payment_id: 'pay_test_9921',
+      amount: 49.99,
+      currency: 'EUR',
+      customer_email: 'client@example.com',
+      timestamp: new Date().toISOString(),
+    },
+    null,
+    2
+  ),
+});
+
+const isSystemHealthy = computed(() => {
+  if (!stats.value) return true;
+  return (stats.value.dlq_events ?? 0) === 0 && (stats.value.tripped_circuits ?? 0) === 0;
 });
 
 const fetchStats = async () => {
   try {
     loadingStats.value = true;
-    const res = await apiFetch<any>('/api/v1/stats/overview');
-    stats.value = res.stats;
+    const res = await apiFetch<any>('/api/v1/metrics/dashboard');
+    stats.value = res;
   } catch (err) {
-    console.error('Erreur chargement stats :', err);
+    console.error('Erreur chargement métriques dashboard :', err);
   } finally {
     loadingStats.value = false;
   }
@@ -350,10 +463,10 @@ const fetchStats = async () => {
 const fetchRecentEvents = async () => {
   try {
     loadingEvents.value = true;
-    const res = await apiFetch<any>('/api/v1/events?limit=8');
+    const res = await apiFetch<any>('/api/v1/events?limit=8&offset=0');
     recentEvents.value = res.events;
   } catch (err) {
-    console.error('Erreur chargement récents :', err);
+    console.error('Erreur chargement événements récents :', err);
   } finally {
     loadingEvents.value = false;
   }
@@ -367,7 +480,48 @@ const fetchEndpoints = async () => {
       testForm.endpointId = endpoints.value[0].id;
     }
   } catch (err) {
-    console.error('Erreur chargement endpoints :', err);
+    console.error('Erreur endpoints :', err);
+  }
+};
+
+const handleSendTestEvent = async () => {
+  try {
+    sendingTest.value = true;
+    let parsedPayload = {};
+    try {
+      parsedPayload = JSON.parse(testForm.payloadJson);
+    } catch {
+      toast.add({ title: 'Erreur', description: 'Le payload JSON est mal formaté.', color: 'red' });
+      return;
+    }
+
+    const res = await apiFetch<any>('/api/v1/events', {
+      method: 'POST',
+      body: {
+        endpoint_id: testForm.endpointId,
+        event_type: testForm.eventType,
+        payload: parsedPayload,
+      },
+    });
+
+    toast.add({
+      title: 'Webhook accepté pour livraison !',
+      description: `Accepté (ID: ${res.event_id?.slice(0, 8)}...). Dispatch asynchrone en cours.`,
+      color: 'emerald',
+      icon: 'i-heroicons-check-circle',
+    });
+
+    showTestModal.value = false;
+    await fetchRecentEvents();
+    await fetchStats();
+  } catch (err: any) {
+    toast.add({
+      title: 'Échec de l\'envoi',
+      description: err?.data?.error?.message || 'Erreur lors de l\'injection.',
+      color: 'red',
+    });
+  } finally {
+    sendingTest.value = false;
   }
 };
 
@@ -376,8 +530,8 @@ const handleReplayDlq = async () => {
     replayingDlq.value = true;
     const res = await apiFetch<any>('/api/v1/events/replay-dlq', { method: 'POST' });
     toast.add({
-      title: 'Rejeu DLQ déclenché',
-      description: res.message,
+      title: 'File Dead Letter rejouée !',
+      description: `${res.replayed_count || 0} événements réinjectés en file active.`,
       color: 'emerald',
       icon: 'i-heroicons-check-circle',
     });
@@ -385,54 +539,66 @@ const handleReplayDlq = async () => {
     await fetchRecentEvents();
   } catch (err: any) {
     toast.add({
-      title: 'Échec du rejeu',
-      description: err?.data?.error?.message || 'Erreur lors du rejeu.',
+      title: 'Erreur de rejeu DLQ',
+      description: err?.data?.error?.message || 'Action impossible.',
       color: 'red',
-      icon: 'i-heroicons-x-circle',
     });
   } finally {
     replayingDlq.value = false;
   }
 };
 
-const handleSendTestEvent = async () => {
+const setupSse = () => {
+  if (typeof window === 'undefined') return;
   try {
-    sendingTest.value = true;
-    let payload = {};
-    try {
-      payload = JSON.parse(testForm.payloadJson);
-    } catch {
-      toast.add({ title: 'JSON invalide', color: 'red' });
-      return;
-    }
+    eventSource = new EventSource('/api/v1/stream/attempts');
 
-    await apiFetch('/api/v1/events', {
-      method: 'POST',
-      body: {
-        endpoint_id: testForm.endpointId,
-        event_type: testForm.eventType,
-        payload,
-      },
-    });
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        liveAttempts.value.unshift({
+          id: data.id || Date.now().toString(),
+          eventId: data.event_id || data.eventId,
+          eventType: data.event_type || data.eventType || 'webhook.dispatch',
+          endpointName: data.endpoint_name || data.endpointName || 'Target Endpoint',
+          status: data.response_status || data.status,
+          latencyMs: data.latency_ms || data.latencyMs || 0,
+          timestamp: new Date().toLocaleTimeString('fr-FR'),
+        });
 
-    toast.add({
-      title: 'Événement accepté (202)',
-      description: 'L\'événement a été ingéré et le worker asynchrone a été notifié.',
-      color: 'emerald',
-      icon: 'i-heroicons-check-circle',
-    });
+        if (liveAttempts.value.length > 30) {
+          liveAttempts.value.pop();
+        }
 
-    showTestModal.value = false;
-    await fetchStats();
-    await fetchRecentEvents();
-  } catch (err: any) {
-    toast.add({
-      title: 'Erreur d\'ingestion',
-      description: err?.data?.error?.message || 'Échec d\'envoi.',
-      color: 'red',
-    });
-  } finally {
-    sendingTest.value = false;
+        fetchStats();
+        fetchRecentEvents();
+      } catch {
+        // Ignorer les heartbeats SSE silencieusement
+      }
+    };
+
+    eventSource.onerror = () => {
+      // Reconnexion automatique gérée par EventSource
+    };
+  } catch (err) {
+    console.error('Erreur d initialisation SSE :', err);
+  }
+};
+
+const getStatusHumanLabel = (status: string) => {
+  switch (status) {
+    case 'DELIVERED':
+      return 'Livré';
+    case 'PENDING':
+      return 'En attente';
+    case 'DEAD_LETTER':
+      return 'Échec (DLQ)';
+    case 'FAILED':
+      return 'Échoué';
+    case 'PROCESSING':
+      return 'En cours';
+    default:
+      return status;
   }
 };
 
@@ -466,32 +632,36 @@ const getStatusDotClass = (status: string) => {
   }
 };
 
-const getHttpStatusBadge = (status: number | null) => {
-  if (!status) return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
-  if (status >= 200 && status < 300) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
-  if (status === 429) return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
-  if (status >= 400 && status < 500) return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+const getHttpStatusBadge = (statusCode: number) => {
+  if (!statusCode) return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+  if (statusCode >= 200 && statusCode < 300) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+  if (statusCode >= 300 && statusCode < 400) return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
+  if (statusCode >= 400 && statusCode < 500) return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
   return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
 };
 
-onMounted(() => {
-  fetchStats();
-  fetchRecentEvents();
-  fetchEndpoints();
+onMounted(async () => {
+  await Promise.all([fetchStats(), fetchRecentEvents(), fetchEndpoints()]);
+  setupSse();
+});
+
+onUnmounted(() => {
+  if (eventSource) {
+    eventSource.close();
+  }
 });
 </script>
 
 <style scoped>
 .list-enter-active,
 .list-leave-active {
-  transition: all 0.2s ease;
+  transition: all 0.25s ease;
 }
 .list-enter-from {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-8px);
 }
 .list-leave-to {
   opacity: 0;
-  transform: scale(0.98);
 }
 </style>

@@ -1,15 +1,19 @@
 <template>
   <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
       <div>
-        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
-          Opérateurs & Rôles
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
+            Opérateurs & Rôles d'Accès
+          </h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/30 font-semibold">
             RBAC
           </span>
-        </h1>
-        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Gestion des identités opérateurs, privilèges (ADMIN, OPERATOR, VIEWER) et sessions</p>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-1 font-sans">
+          Gestion des membres de l'équipe, des sessions et des privilèges RBAC : <strong>ADMIN</strong> (accès total), <strong>OPERATOR</strong> (gestion et rejeux), <strong>VIEWER</strong> (lecture seule).
+        </p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -19,15 +23,15 @@
           class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
-          <span>ACTUALISER</span>
+          <span>Actualiser</span>
         </button>
         <button
           v-if="currentUser?.role === 'ADMIN'"
           @click="openCreateModal"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
+          class="text-xs font-mono px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
         >
           <UIcon name="i-heroicons-user-plus" class="w-3.5 h-3.5" />
-          <span>NOUVEL OPÉRATEUR</span>
+          <span>Nouvel opérateur</span>
         </button>
       </div>
     </div>
@@ -101,28 +105,28 @@
                 </div>
               </td>
 
-              <!-- Rôle -->
-              <td class="py-3.5 px-4">
-                <UBadge
-                  :color="getRoleColor(u.role)"
-                  variant="subtle"
-                  size="xs"
-                  class="font-mono text-[11px] font-semibold"
+              <!-- Rôle RBAC -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span
+                  class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-medium border select-none cursor-default"
+                  :class="getRoleBadgeClass(u.role)"
                 >
-                  {{ u.role }}
-                </UBadge>
+                  {{ getRoleHumanLabel(u.role) }}
+                </span>
               </td>
 
-              <!-- Statut -->
-              <td class="py-3.5 px-4">
-                <UBadge
-                  :color="u.is_active ? 'emerald' : 'rose'"
-                  variant="subtle"
-                  size="xs"
-                  class="font-semibold"
+              <!-- Statut Compte (Indicateur Passif - Zéro confusion bouton) -->
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <div
+                  class="inline-flex items-center gap-2 text-xs font-sans text-[#c9d1d9] cursor-default select-none"
+                  :title="u.is_active ? 'Compte actif et autorisé à opérer' : 'Accès temporairement suspendu par un administrateur'"
                 >
-                  {{ u.is_active ? 'ACTIF' : 'DÉSACTIVÉ' }}
-                </UBadge>
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :class="u.is_active ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-rose-500'"
+                  ></span>
+                  <span class="font-medium">{{ u.is_active ? 'Actif' : 'Désactivé' }}</span>
+                </div>
               </td>
 
               <!-- Dernière Connexion -->
@@ -135,24 +139,23 @@
                 {{ formatDate(u.created_at) }}
               </td>
 
-              <!-- Actions -->
-              <td class="py-3.5 px-4 text-right" @click.stop>
+              <!-- Actions Directes (Boutons Tactiles en Haut-Relief) -->
+              <td class="py-3.5 px-4 text-right whitespace-nowrap" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
                   <!-- Consulter profil et permissions -->
-                  <UButton
-                    icon="i-heroicons-eye"
-                    color="gray"
-                    variant="ghost"
-                    size="xs"
-                    class="text-slate-400 hover:text-white"
-                    title="Consulter la fiche profil et les permissions"
+                  <button
+                    type="button"
                     @click="openDetails(u)"
-                  />
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                    title="Consulter la fiche profil et les permissions"
+                  >
+                    <UIcon name="i-heroicons-eye" class="w-4 h-4" />
+                  </button>
 
                   <!-- Voir l'audit de cet utilisateur -->
                   <NuxtLink
                     :to="`/audit?userId=${u.id}`"
-                    class="p-1 rounded text-slate-400 hover:text-teal-300 hover:bg-slate-800 transition"
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-emerald-400 bg-[#161b22] hover:bg-emerald-500/10 border border-[#30363d]/60 hover:border-emerald-500/30 active:scale-95 shadow-xs transition-all cursor-pointer inline-flex items-center justify-center"
                     title="Consulter l'historique d'activités"
                   >
                     <UIcon name="i-heroicons-shield-check" class="w-4 h-4" />
@@ -160,38 +163,35 @@
 
                   <template v-if="currentUser?.role === 'ADMIN'">
                     <!-- Modifier rôle & statut -->
-                    <UButton
-                      icon="i-heroicons-pencil-square"
-                      color="gray"
-                      variant="ghost"
-                      size="xs"
-                      class="text-slate-400 hover:text-white"
-                      title="Modifier rôle et statut"
+                    <button
+                      type="button"
                       @click="openEditModal(u)"
-                    />
+                      class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                      title="Modifier le rôle ou suspendre l'accès"
+                    >
+                      <UIcon name="i-heroicons-pencil-square" class="w-4 h-4" />
+                    </button>
 
                     <!-- Réinitialiser mot de passe -->
-                    <UButton
-                      icon="i-heroicons-key"
-                      color="gray"
-                      variant="ghost"
-                      size="xs"
-                      class="text-slate-400 hover:text-white"
-                      title="Réinitialiser le mot de passe"
+                    <button
+                      type="button"
                       @click="openResetPasswordModal(u)"
-                    />
+                      class="p-1.5 rounded-md text-[#8b949e] hover:text-amber-300 bg-[#161b22] hover:bg-amber-500/10 border border-[#30363d]/60 hover:border-amber-500/30 active:scale-95 shadow-xs transition-all cursor-pointer"
+                      title="Réinitialiser le mot de passe"
+                    >
+                      <UIcon name="i-heroicons-key" class="w-4 h-4" />
+                    </button>
 
                     <!-- Supprimer -->
-                    <UButton
+                    <button
                       v-if="u.id !== currentUser?.id"
-                      icon="i-heroicons-trash"
-                      color="red"
-                      variant="ghost"
-                      size="xs"
-                      class="text-rose-400 hover:text-rose-300"
-                      title="Supprimer l'utilisateur"
+                      type="button"
                       @click="promptDelete(u)"
-                    />
+                      class="p-1.5 rounded-md text-[#8b949e] hover:text-rose-400 bg-[#161b22] hover:bg-rose-500/15 border border-[#30363d]/60 hover:border-rose-500/30 active:scale-95 shadow-xs transition-all cursor-pointer"
+                      title="Supprimer définitivement l'utilisateur"
+                    >
+                      <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+                    </button>
                   </template>
                 </div>
               </td>
@@ -710,6 +710,32 @@ const confirmDelete = async () => {
     });
   } finally {
     isDeleting.value = false;
+  }
+};
+
+const getRoleBadgeClass = (role: string) => {
+  switch (role) {
+    case 'ADMIN':
+      return 'bg-purple-500/10 text-purple-300 border-purple-500/30';
+    case 'OPERATOR':
+      return 'bg-teal-500/10 text-teal-300 border-teal-500/30';
+    case 'VIEWER':
+      return 'bg-slate-800 text-slate-300 border-slate-700';
+    default:
+      return 'bg-slate-800 text-slate-300 border-slate-700';
+  }
+};
+
+const getRoleHumanLabel = (role: string) => {
+  switch (role) {
+    case 'ADMIN':
+      return 'Administrateur';
+    case 'OPERATOR':
+      return 'Opérateur';
+    case 'VIEWER':
+      return 'Observateur';
+    default:
+      return role;
   }
 };
 

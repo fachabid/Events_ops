@@ -1,15 +1,19 @@
 <template>
   <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
       <div>
-        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
-          Planifications Cron
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
+            Tâches Planifiées (Cron Webhooks)
+          </h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
             SCHEDULER
           </span>
-        </h1>
-        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Génération récurrente d'événements et déclenchement automatique par Croner</p>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-1 font-sans">
+          Déclenchement automatique et récurrent de webhooks avec expression cron (réconciliation comptable, sondes de santé, rapports périodiques).
+        </p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -19,14 +23,15 @@
           class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
-          <span>ACTUALISER</span>
+          <span>Actualiser</span>
         </button>
         <button
+          v-if="canOperate"
           @click="openCreateModal"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
+          class="text-xs font-mono px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
         >
           <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
-          <span>NOUVELLE TÂCHE</span>
+          <span>Nouvelle tâche cron</span>
         </button>
       </div>
     </div>
@@ -58,14 +63,18 @@
               class="hover:bg-[#161b22]/60 transition cursor-pointer group"
               @click="openDetails(sc)"
             >
-              <td class="py-2.5 px-3 whitespace-nowrap">
-                <span
-                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold border"
-                  :class="sc.is_active ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border-zinc-700'"
+              <!-- Statut (Indicateur Passif) -->
+              <td class="py-3 px-3 whitespace-nowrap">
+                <div
+                  class="inline-flex items-center gap-2 text-xs font-sans text-[#c9d1d9] cursor-default select-none"
+                  :title="sc.is_active ? 'La tâche s\'exécute selon sa planification cron' : 'Planification suspendue'"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full" :class="sc.is_active ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
-                  {{ sc.is_active ? 'ACTIVE' : 'PAUSED' }}
-                </span>
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :class="sc.is_active ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-zinc-600'"
+                  ></span>
+                  <span class="font-medium">{{ sc.is_active ? 'Actif' : 'En pause' }}</span>
+                </div>
               </td>
 
               <td class="py-2.5 px-3 font-semibold text-[#f0f6fc]">
@@ -91,17 +100,28 @@
                 {{ sc.last_run_at ? formatDate(sc.last_run_at) : 'En attente...' }}
               </td>
 
-              <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
-                <div class="flex items-center justify-end gap-1.5">
+              <!-- Actions Directes (Vrais Boutons de Contrôle) -->
+              <td class="py-3 px-3 text-right whitespace-nowrap" @click.stop>
+                <div class="flex items-center justify-end gap-2">
                   <button
-                    class="p-1 rounded text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22] transition cursor-pointer"
+                    v-if="canOperate"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium text-[#f0f6fc] bg-[#21262d] hover:bg-[#30363d] hover:border-[#484f58] active:scale-95 border border-[#30363d] shadow-xs transition-all cursor-pointer"
+                    title="Déclencher immédiatement cette tâche sans attendre l'heure cron"
+                    @click="handleTriggerNow(sc)"
+                  >
+                    <UIcon name="i-heroicons-bolt" class="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Déclencher</span>
+                  </button>
+                  <button
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
                     title="Voir les détails"
                     @click="openDetails(sc)"
                   >
                     <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
                   </button>
                   <button
-                    class="p-1 rounded text-[#8b949e] hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                    v-if="canOperate"
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-rose-400 bg-[#161b22] hover:bg-rose-500/15 border border-[#30363d]/60 hover:border-rose-500/30 active:scale-95 shadow-xs transition-all cursor-pointer"
                     title="Supprimer la planification"
                     @click="promptDelete(sc)"
                   >
@@ -354,6 +374,7 @@
         <!-- Pied de Modal : Actions -->
         <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
           <UButton
+            v-if="canOperate"
             icon="i-heroicons-bolt"
             color="emerald"
             variant="solid"
@@ -367,6 +388,7 @@
 
           <div class="flex items-center justify-end gap-2 shrink-0">
             <UButton
+              v-if="canOperate"
               :color="selectedSchedule.is_active ? 'amber' : 'emerald'"
               variant="outline"
               size="sm"
@@ -396,6 +418,7 @@
 
 <script setup lang="ts">
 const { apiFetch } = useApi();
+const { canOperate } = useAuth();
 const toast = useToast();
 
 const schedules = ref<any[]>([]);

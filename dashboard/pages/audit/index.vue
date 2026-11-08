@@ -1,15 +1,19 @@
 <template>
   <div class="space-y-5">
     <!-- En-tête -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
       <div>
-        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
-          Piste d'Audit des Opérateurs
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
-            IMMUTABLE LEDGER
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
+            Registre & Piste d'Audit
+          </h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+            Registre immuable
           </span>
-        </h1>
-        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Journalisation immuable de chaque mutation opérateur (rejeux, endpoints, clés, utilisateurs)</p>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-1 font-sans">
+          Journalisation immuable et traçabilité de chaque action opérateur (connexions, rejeux manuels, modifications de destinations, clés et accès).
+        </p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -19,7 +23,7 @@
           class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
-          <span>ACTUALISER</span>
+          <span>Actualiser</span>
         </button>
       </div>
     </div>
@@ -86,13 +90,13 @@
 
       <!-- Indicateur de filtre actif & Bouton Réinitialiser -->
       <div v-if="selectedUserId || selectedAction" class="flex items-center gap-2">
-        <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">FILTRE ACTIF</span>
+        <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Filtre actif</span>
         <button
           class="px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] text-xs flex items-center gap-1 cursor-pointer"
           @click="resetFilters"
         >
           <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
-          RÉINITIALISER
+          <span>Réinitialiser</span>
         </button>
       </div>
     </div>
@@ -147,7 +151,7 @@
                   class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold border"
                   :class="getActionBadgeClass(log.action)"
                 >
-                  {{ log.action }}
+                  {{ formatActionLabel(log.action) }}
                 </span>
               </td>
 
@@ -165,8 +169,9 @@
               <!-- Détails -->
               <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
                 <button
-                  class="p-1 rounded text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22] transition cursor-pointer"
-                  title="Consulter l'entrée d'audit"
+                  type="button"
+                  class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                  title="Consulter le journal d'audit complet"
                   @click="openDetails(log)"
                 >
                   <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
@@ -179,22 +184,22 @@
 
       <!-- Pagination -->
       <div class="p-3 border-t border-[#21262d] bg-[#090b0e] flex items-center justify-between text-xs text-[#8b949e]">
-        <div>TOTAL : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> ENTRÉES</div>
+        <div>Total : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> entrées</div>
         <div class="flex items-center gap-2">
           <button
             :disabled="offset === 0"
             @click="offset = Math.max(0, offset - limit); fetchLogs()"
             class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
           >
-            PREC
+            Précédent
           </button>
-          <span class="text-[11px] px-2 text-[#f0f6fc]">PAGE {{ Math.floor(offset / limit) + 1 }}</span>
+          <span class="text-[11px] px-2 text-[#f0f6fc]">Page {{ Math.floor(offset / limit) + 1 }}</span>
           <button
             :disabled="offset + limit >= totalLogs"
             @click="offset += limit; fetchLogs()"
             class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
           >
-            SUIV
+            Suivant
           </button>
         </div>
       </div>
@@ -207,11 +212,12 @@
           <div>
             <div class="flex items-center gap-2">
               <span
-                class="px-2 py-0.5 rounded text-[10px] font-semibold border"
+                class="px-2.5 py-0.5 rounded text-[10px] font-semibold border"
                 :class="getActionBadgeClass(selectedLog.action)"
               >
-                {{ selectedLog.action }}
+                {{ formatActionLabel(selectedLog.action) }}
               </span>
+              <span class="text-[10px] text-[#6e7681]">({{ selectedLog.action }})</span>
             </div>
             <p class="text-xs text-[#8b949e] mt-1">
               Par <strong class="text-[#f0f6fc]">{{ selectedLog.user_name || 'Système' }}</strong> le {{ formatDate(selectedLog.created_at) }}
@@ -249,7 +255,7 @@
               class="px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#21262d] text-[10px] flex items-center gap-1 cursor-pointer"
             >
               <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
-              COPIER JSON
+              <span>Copier JSON</span>
             </button>
           </div>
           <pre class="p-3 bg-[#08090d] border border-[#21262d] rounded text-xs text-emerald-400 overflow-x-auto max-h-72">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
@@ -260,7 +266,7 @@
             @click="showDetailsModal = false"
             class="px-3 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] cursor-pointer text-xs"
           >
-            FERMER
+            Fermer
           </button>
         </div>
       </div>
@@ -363,6 +369,33 @@ const resetFilters = () => {
 const openDetails = (log: any) => {
   selectedLog.value = log;
   showDetailsModal.value = true;
+};
+
+const formatActionLabel = (action: string) => {
+  const map: Record<string, string> = {
+    EVENT_REPLAYED: "Rejeu d'événement",
+    DLQ_MASS_REPLAYED: 'Rejeu massif DLQ',
+    CIRCUIT_BREAKER_RESET: 'Réarmement disjoncteur',
+    USER_LOGIN: 'Connexion réussie',
+    USER_LOGOUT: 'Déconnexion',
+    USER_LOGIN_FAILED: 'Échec de connexion',
+    USER_CREATED: "Création d'utilisateur",
+    USER_UPDATED: 'Modification profil',
+    USER_STATUS_TOGGLED: 'Statut modifié',
+    USER_PASSWORD_RESET: 'Réinitialisation mot de passe',
+    USER_DELETED: 'Suppression utilisateur',
+    ENDPOINT_CREATED: 'Création destination',
+    ENDPOINT_UPDATED: 'Mise à jour destination',
+    ENDPOINT_DELETED: 'Suppression destination',
+    SCHEDULE_CREATED: 'Création tâche Cron',
+    SCHEDULE_TRIGGERED: 'Déclenchement manuel Cron',
+    SCHEDULE_DELETED: 'Suppression tâche Cron',
+    API_KEY_CREATED: 'Génération clé API',
+    API_KEY_REVOKED: 'Révocation clé API',
+    API_KEY_REACTIVATED: 'Réactivation clé API',
+    API_KEY_DELETED: 'Suppression définitive clé',
+  };
+  return map[action] || action;
 };
 
 const getActionBadgeClass = (action: string) => {

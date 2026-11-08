@@ -74,15 +74,16 @@
       </form>
 
       <!-- Raccourci Développeur -->
-      <div class="mt-5 pt-4 border-t border-[#21262d] flex items-center justify-between text-[11px]">
+      <div class="mt-5 pt-4 border-t border-[#21262d] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
         <span class="text-[#6e7681] font-mono">Compte initial :</span>
         <button
           type="button"
           @click="fillDefaults"
-          class="font-mono text-emerald-400 hover:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
+          class="font-mono text-emerald-400 hover:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer text-left"
+          title="Remplir automatiquement : admin@eventops.local / AdminEventOps2026!"
         >
-          <UIcon name="i-heroicons-key" class="w-3 h-3" />
-          admin@eventops.local
+          <UIcon name="i-heroicons-key" class="w-3 h-3 shrink-0" />
+          <span>admin@eventops.local (remplir)</span>
         </button>
       </div>
     </div>

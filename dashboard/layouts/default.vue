@@ -29,16 +29,16 @@
               :class="isConnected ? 'bg-emerald-400' : 'bg-amber-400'"
             ></span>
           </span>
-          <span class="text-[11px] font-mono tracking-tight" :class="isConnected ? 'text-[#8b949e]' : 'text-amber-400'">
-            {{ isConnected ? 'TELEMETRY LIVE' : 'RECONNECTING...' }}
+          <span class="text-[11px] font-sans font-medium tracking-tight" :class="isConnected ? 'text-[#8b949e]' : 'text-amber-400'">
+            {{ isConnected ? 'Télémétrie en direct' : 'Reconnexion...' }}
           </span>
         </div>
-        <span class="text-[10px] font-mono text-[#6e7681]">SSE /stream</span>
+        <span class="text-[10px] font-mono text-[#6e7681]">SSE</span>
       </div>
 
       <!-- Navigation d'Ingénierie -->
       <nav class="flex-1 p-2 space-y-0.5 overflow-y-auto">
-        <div class="px-2 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Console Modules</div>
+        <div class="px-2 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6e7681]">Modules d'exploitation</div>
         <NuxtLink
           v-for="item in navItems"
           :key="item.path"
@@ -72,13 +72,13 @@
             </div>
             <div class="min-w-0">
               <div class="text-[11px] font-medium text-[#f0f6fc] truncate leading-tight">{{ user?.name || 'Admin' }}</div>
-              <div class="text-[10px] font-mono text-[#6e7681] truncate leading-tight">{{ user?.role || 'OPERATOR' }}</div>
+              <div class="text-[10px] font-sans text-[#6e7681] truncate leading-tight">{{ roleHumanLabel }}</div>
             </div>
           </div>
           <button
             type="button"
             @click="handleLogout"
-            class="p-1 rounded text-[#8b949e] hover:text-rose-400 hover:bg-[#161b22] transition"
+            class="p-1 rounded text-[#8b949e] hover:text-rose-400 hover:bg-[#161b22] transition cursor-pointer"
             title="Terminer la session"
           >
             <UIcon name="i-heroicons-arrow-right-on-rectangle" class="w-3.5 h-3.5" />
@@ -98,10 +98,14 @@
         </div>
 
         <div class="flex items-center gap-3">
-          <div class="hidden sm:flex items-center gap-2 text-[11px] font-mono text-[#8b949e] bg-[#161b22] px-2.5 py-1 rounded border border-[#21262d]">
+          <NuxtLink
+            to="/api-keys"
+            class="hidden sm:flex items-center gap-2 text-[11px] font-mono text-[#8b949e] bg-[#161b22] hover:bg-[#21262d] hover:text-[#f0f6fc] px-2.5 py-1 rounded border border-[#21262d] transition"
+            title="Point d'entrée d'ingestion de vos microservices : POST /api/v1/events"
+          >
             <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             <span>POST /api/v1/events</span>
-          </div>
+          </NuxtLink>
         </div>
       </header>
 
@@ -115,7 +119,7 @@
 
 <script setup lang="ts">
 const route = useRoute();
-const { user, logout } = useAuth();
+const { user, logout, roleHumanLabel } = useAuth();
 const { isConnected, connect, disconnect } = useEventsStream();
 
 onMounted(() => {
@@ -131,9 +135,9 @@ const navItems = [
   { label: 'Événements & Livraisons', path: '/events', icon: 'i-heroicons-queue-list' },
   { label: 'Endpoints & Circuits', path: '/endpoints', icon: 'i-heroicons-bolt' },
   { label: 'Planifications Cron', path: '/schedules', icon: 'i-heroicons-clock' },
-  { label: 'Clés d\'API M2M', path: '/api-keys', icon: 'i-heroicons-key' },
+  { label: "Clés d'API (Ingestion)", path: '/api-keys', icon: 'i-heroicons-key' },
   { label: 'Opérateurs & Rôles', path: '/users', icon: 'i-heroicons-user-group' },
-  { label: 'Journal d\'Audit', path: '/audit', icon: 'i-heroicons-shield-check' },
+  { label: "Journal d'Audit", path: '/audit', icon: 'i-heroicons-shield-check' },
 ];
 
 const currentBreadcrumb = computed(() => {

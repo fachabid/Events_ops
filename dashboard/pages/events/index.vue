@@ -1,63 +1,80 @@
 <template>
-  <div class="space-y-5">
-    <!-- En-tête -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#21262d]">
+  <div class="space-y-6">
+    <!-- En-tête de Section avec Synthèse Opérationnelle -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
       <div>
-        <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight flex items-center gap-2">
-          Explorateur d'Événements
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] border border-[#21262d]">
-            REGISTRY
+        <div class="flex items-center gap-2.5">
+          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
+            Journal & Cycle de Vie des Webhooks
+          </h1>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+            REGISTRE
           </span>
-        </h1>
-        <p class="text-xs text-[#8b949e] mt-0.5 font-mono">Cycle de vie des webhooks, idempotence, charges utiles et pistes de livraison</p>
+        </div>
+        <p class="text-xs text-[#8b949e] mt-1 font-sans">
+          Traçabilité complète des webhooks ingérés, chronologie des réessais, latences réseau et inspection des payloads.
+        </p>
       </div>
 
       <div class="flex items-center gap-2">
+        <!-- Rejouer toute la DLQ si l'onglet DLQ est sélectionné -->
+        <button
+          v-if="canOperate && filterStatus === 'DEAD_LETTER' && events.length > 0"
+          @click="promptMassReplayDlq"
+          :disabled="replayingMass"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+          title="Reprogrammer l'ensemble des événements en échec définitif de la DLQ"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': replayingMass }" />
+          <span>Rejouer toute la file DLQ</span>
+        </button>
+
         <button
           @click="fetchEvents"
           :disabled="loading"
           class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
-          <span>ACTUALISER</span>
+          <span>Actualiser</span>
         </button>
       </div>
     </div>
 
-    <!-- Barre de Filtres & Recherche -->
-    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 flex flex-col md:flex-row items-center gap-3 justify-between">
-      <!-- Filtres d'état segmentés -->
-      <div class="flex flex-wrap items-center gap-1 w-full md:w-auto font-mono text-xs">
+    <!-- Filtres d'état, Recherche & Destination -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3 justify-between">
+      <!-- Filtres d'état segmentés en langage humain -->
+      <div class="flex flex-wrap items-center gap-1 font-mono text-xs">
         <button
           v-for="tab in statusTabs"
           :key="tab.value"
           @click="filterStatus = tab.value; offset = 0; fetchEvents()"
-          class="px-2.5 py-1 rounded text-[11px] font-medium transition cursor-pointer"
+          class="px-2.5 py-1 rounded text-[11px] font-medium transition cursor-pointer flex items-center gap-1.5"
           :class="filterStatus === tab.value
             ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold'
             : 'text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22]/40'"
         >
-          {{ tab.label }}
+          <span v-if="tab.dotClass" class="w-1.5 h-1.5 rounded-full" :class="tab.dotClass"></span>
+          <span>{{ tab.label }}</span>
         </button>
       </div>
 
-      <!-- Recherche & Endpoint -->
-      <div class="flex items-center gap-2 w-full md:w-auto">
-        <div class="relative w-full md:w-64">
+      <!-- Recherche & Sélecteur d'Endpoint -->
+      <div class="flex flex-col sm:flex-row items-center gap-2">
+        <div class="relative w-full sm:w-64">
           <input
             v-model="searchQuery"
-            placeholder="Rechercher (ID, type, clé)..."
+            placeholder="Rechercher (UUID, type, clé)..."
             @keyup.enter="offset = 0; fetchEvents()"
-            class="w-full bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none"
           />
         </div>
 
         <select
           v-model="selectedEndpoint"
           @change="offset = 0; fetchEvents()"
-          class="bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
+          class="w-full sm:w-auto bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer"
         >
-          <option value="">Tous les endpoints</option>
+          <option value="">Toutes les destinations</option>
           <option v-for="ep in endpoints" :key="ep.id" :value="ep.id">
             {{ ep.name }}
           </option>
@@ -67,23 +84,50 @@
 
     <!-- Tableau Haute Densité des Événements -->
     <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden">
-      <div v-if="loading" class="p-10 text-center text-xs font-mono text-[#8b949e]">
-        Interrogation du registre des événements...
+      <!-- État de Chargement -->
+      <div v-if="loading" class="p-12 text-center text-xs font-mono text-[#8b949e] flex flex-col items-center justify-center gap-3">
+        <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 animate-spin text-emerald-400" />
+        <span>Interrogation du registre des événements...</span>
       </div>
-      <div v-else-if="events.length === 0" class="p-10 text-center text-xs font-mono text-[#8b949e]">
-        Aucun événement ne correspond aux filtres sélectionnés.
+
+      <!-- État Vierge Didactique (Zero State) -->
+      <div v-else-if="events.length === 0" class="p-12 text-center font-sans space-y-4 max-w-lg mx-auto">
+        <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto">
+          <UIcon name="i-heroicons-inbox" class="w-6 h-6" />
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold text-[#f0f6fc]">
+            {{ searchQuery || filterStatus || selectedEndpoint ? 'Aucun événement ne correspond à vos filtres' : 'Aucun webhook ingéré pour le moment' }}
+          </h3>
+          <p class="text-xs text-[#8b949e] mt-1.5 leading-relaxed">
+            Pour envoyer un webhook à EventOps, votre backend appelle l'API d'ingestion avec votre clé d'API. EventOps l'enregistre de manière atomique et l'expédie immédiatement vers la destination choisie.
+          </p>
+        </div>
+
+        <div v-if="endpoints.length > 0" class="pt-2">
+          <button
+            @click="sendDemoWebhook"
+            :disabled="sendingDemo"
+            class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer disabled:opacity-50"
+          >
+            <UIcon v-if="sendingDemo" name="i-heroicons-arrow-path" class="w-4 h-4 animate-spin" />
+            <UIcon v-else name="i-heroicons-paper-airplane" class="w-4 h-4" />
+            <span>{{ sendingDemo ? 'Envoi en cours...' : 'Injecter un événement test de démonstration' }}</span>
+          </button>
+        </div>
       </div>
+
+      <!-- Tableau des Événements -->
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-xs font-mono border-collapse">
           <thead>
             <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] text-[#6e7681] uppercase tracking-wider">
-              <th class="py-2 px-3">Statut</th>
-              <th class="py-2 px-3">UUID</th>
-              <th class="py-2 px-3">Type d'Événement</th>
-              <th class="py-2 px-3">Destination</th>
-              <th class="py-2 px-3 text-right">Tentatives</th>
-              <th class="py-2 px-3">Horodatage</th>
-              <th class="py-2 px-3 text-right">Actions</th>
+              <th class="py-2.5 px-3">Statut de Livraison</th>
+              <th class="py-2.5 px-3">Type & Idempotence</th>
+              <th class="py-2.5 px-3">Destination Cible</th>
+              <th class="py-2.5 px-3 text-center">Tentatives</th>
+              <th class="py-2.5 px-3">Horodatage d'Arrivée</th>
+              <th class="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[#21262d]">
@@ -93,61 +137,78 @@
               class="hover:bg-[#161b22]/60 transition cursor-pointer group"
               @click="openEventDetails(ev.id)"
             >
-              <td class="py-2.5 px-3 whitespace-nowrap">
-                <span
-                  class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold border"
-                  :class="getStatusBadgeClass(ev.status)"
+              <!-- Statut Humain (Indicateur Passif - Zéro confusion avec un bouton) -->
+              <td class="py-3 px-3 whitespace-nowrap">
+                <div
+                  class="inline-flex items-center gap-2 text-xs font-sans text-[#c9d1d9] cursor-default select-none"
+                  :title="getStatusDescription(ev.status)"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full" :class="getStatusDotClass(ev.status)"></span>
-                  {{ ev.status }}
-                </span>
-              </td>
-
-              <td class="py-2.5 px-3 text-[#8b949e] whitespace-nowrap">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[#f0f6fc]">#{{ ev.id.slice(0, 8) }}</span>
-                  <button
-                    type="button"
-                    class="text-[#6e7681] hover:text-emerald-400 p-0.5"
-                    title="Copier l'UUID complet"
-                    @click.stop="copyToClipboard(ev.id, 'ID copié !')"
-                  >
-                    <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
-                  </button>
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :class="getStatusDotClass(ev.status)"
+                  ></span>
+                  <span class="font-medium">{{ getStatusHumanLabel(ev.status) }}</span>
                 </div>
               </td>
 
-              <td class="py-2.5 px-3 font-semibold text-[#f0f6fc] truncate max-w-[160px]">
-                {{ ev.event_type }}
+              <!-- Type d'Événement & Clé d'Idempotence -->
+              <td class="py-3 px-3">
+                <div class="space-y-0.5">
+                  <div class="font-bold text-[#f0f6fc] flex items-center gap-2">
+                    <span class="truncate max-w-[200px]">{{ ev.event_type }}</span>
+                    <span class="text-[10px] font-normal text-[#6e7681]">#{{ ev.id.slice(0, 8) }}</span>
+                  </div>
+                  <div v-if="ev.idempotency_key" class="text-[10px] text-[#8b949e] flex items-center gap-1 truncate max-w-[240px]">
+                    <span class="text-[#6e7681]">clé :</span>
+                    <span class="text-teal-400 select-all font-mono">{{ ev.idempotency_key }}</span>
+                  </div>
+                </div>
               </td>
 
-              <td class="py-2.5 px-3 text-[#8b949e] truncate max-w-[180px]">
-                {{ ev.endpoint_name }}
+              <!-- Destination Cible -->
+              <td class="py-3 px-3">
+                <div class="space-y-0.5">
+                  <span class="font-medium text-[#f0f6fc] block truncate max-w-[180px]">{{ ev.endpoint_name }}</span>
+                  <span class="text-[11px] text-[#6e7681] block truncate max-w-[220px]" :title="ev.endpoint_url">
+                    {{ ev.endpoint_url }}
+                  </span>
+                </div>
               </td>
 
-              <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
-                <span :class="ev.attempts_count >= ev.max_retries ? 'text-rose-400 font-bold' : 'text-[#8b949e]'">
-                  {{ ev.attempts_count }} / {{ ev.max_retries }}
-                </span>
+              <!-- Tentatives & Progression -->
+              <td class="py-3 px-3 text-center whitespace-nowrap">
+                <div class="inline-flex flex-col items-center gap-1">
+                  <span class="tabular-nums font-semibold" :class="ev.attempts_count >= ev.max_retries ? 'text-rose-400' : 'text-[#f0f6fc]'">
+                    {{ ev.attempts_count }} / {{ ev.max_retries }}
+                  </span>
+                  <!-- Info si réessai planifié -->
+                  <span v-if="ev.status === 'PENDING' && ev.next_retry_at" class="text-[9px] text-amber-400/90 font-mono">
+                    {{ formatCountdown(ev.next_retry_at) }}
+                  </span>
+                </div>
               </td>
 
-              <td class="py-2.5 px-3 text-[#6e7681] text-[11px] whitespace-nowrap tabular-nums">
+              <!-- Horodatage d'arrivée -->
+              <td class="py-3 px-3 text-[#8b949e] text-[11px] whitespace-nowrap tabular-nums">
                 {{ formatDate(ev.created_at) }}
               </td>
 
-              <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
-                <div class="flex items-center justify-end gap-1.5">
+              <!-- Actions Directes (Vrais Boutons de Contrôle) -->
+              <td class="py-3 px-3 text-right whitespace-nowrap" @click.stop>
+                <div class="flex items-center justify-end gap-2">
                   <button
-                    v-if="ev.status === 'DEAD_LETTER' || ev.status === 'FAILED'"
-                    class="p-1 rounded text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
-                    title="Rejouer cet événement"
+                    v-if="canOperate && (ev.status === 'DEAD_LETTER' || ev.status === 'FAILED')"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-white bg-rose-600 hover:bg-rose-500 active:scale-95 shadow-xs transition-all cursor-pointer"
+                    title="Forcer la réexpédition immédiate de ce webhook"
                     @click="handleReplay(ev.id)"
                   >
                     <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
+                    <span>Rejouer</span>
                   </button>
+
                   <button
-                    class="p-1 rounded text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22] transition cursor-pointer"
-                    title="Inspecter le payload et l'historique"
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                    title="Inspecter le payload et la chronologie des tentatives"
                     @click="openEventDetails(ev.id)"
                   >
                     <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
@@ -161,48 +222,49 @@
 
       <!-- Pagination Technique -->
       <div class="p-3 border-t border-[#21262d] bg-[#090b0e] flex items-center justify-between text-xs font-mono text-[#8b949e]">
-        <div>TOTAL : <strong class="text-[#f0f6fc]">{{ totalEvents }}</strong> ÉVÉNEMENTS</div>
+        <div>Total : <strong class="text-[#f0f6fc]">{{ totalEvents }}</strong> événements</div>
         <div class="flex items-center gap-2">
           <button
             :disabled="offset === 0"
             @click="offset = Math.max(0, offset - limit); fetchEvents()"
-            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+            class="px-2.5 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
           >
-            PREC
+            Précédent
           </button>
-          <span class="text-[11px] px-2 text-[#f0f6fc]">PAGE {{ Math.floor(offset / limit) + 1 }}</span>
+          <span class="text-[11px] px-2 text-[#f0f6fc]">Page {{ Math.floor(offset / limit) + 1 }}</span>
           <button
             :disabled="offset + limit >= totalEvents"
             @click="offset += limit; fetchEvents()"
-            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+            class="px-2.5 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
           >
-            SUIV
+            Suivant
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Modal d'Inspection Approfondie -->
+    <!-- Modal d'Inspection Approfondie (Boîte Noire Ouverte) -->
     <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-4xl' }">
-      <div v-if="selectedEventData" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
+      <div v-if="selectedEventData" class="p-6 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-5 font-mono">
         <!-- En-tête Modal -->
-        <div class="flex items-start justify-between border-b border-[#21262d] pb-3">
-          <div>
+        <div class="flex items-start justify-between border-b border-[#21262d] pb-4">
+          <div class="space-y-1">
             <div class="flex items-center gap-2.5">
               <h3 class="text-sm font-bold text-[#f0f6fc]">{{ selectedEventData.event.event_type }}</h3>
               <span
-                class="px-2 py-0.5 rounded text-[10px] font-semibold border"
+                class="px-2.5 py-0.5 rounded text-[10px] font-semibold border"
                 :class="getStatusBadgeClass(selectedEventData.event.status)"
               >
-                {{ selectedEventData.event.status }}
+                {{ getStatusHumanLabel(selectedEventData.event.status) }}
               </span>
             </div>
-            <div class="text-[11px] text-[#6e7681] mt-1 flex items-center gap-2">
-              <span>UUID : {{ selectedEventData.event.id }}</span>
+            <div class="text-[11px] text-[#6e7681] flex items-center gap-2">
+              <span>UUID : <code class="text-[#8b949e]">{{ selectedEventData.event.id }}</code></span>
               <button
                 type="button"
                 class="text-[#8b949e] hover:text-emerald-400 p-0.5"
-                @click="copyToClipboard(selectedEventData.event.id, 'ID copié !')"
+                title="Copier l'UUID"
+                @click="copyToClipboard(selectedEventData.event.id, 'UUID copié !')"
               >
                 <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
               </button>
@@ -211,13 +273,13 @@
 
           <div class="flex items-center gap-2">
             <button
-              v-if="selectedEventData.event.status === 'DEAD_LETTER' || selectedEventData.event.status === 'FAILED'"
+              v-if="canOperate && (selectedEventData.event.status === 'DEAD_LETTER' || selectedEventData.event.status === 'FAILED')"
               @click="handleReplay(selectedEventData.event.id)"
               :disabled="replayingSingle"
-              class="px-2.5 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+              class="px-3 py-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer font-semibold"
             >
-              <UIcon name="i-heroicons-arrow-path" class="w-3 h-3" :class="{ 'animate-spin': replayingSingle }" />
-              <span>REJOUER</span>
+              <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': replayingSingle }" />
+              <span>Rejouer le webhook</span>
             </button>
             <button @click="showDetailsModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1">
               <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
@@ -226,97 +288,121 @@
         </div>
 
         <!-- Onglets Payload & Historique -->
-        <div class="space-y-3">
+        <div class="space-y-4">
           <div class="flex items-center gap-2 border-b border-[#21262d] pb-2 text-xs">
             <button
-              class="px-3 py-1 rounded text-xs transition cursor-pointer"
-              :class="activeTab === 'payload' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
-              @click="activeTab = 'payload'"
-            >
-              Charge Utile (JSON)
-            </button>
-            <button
-              class="px-3 py-1 rounded text-xs transition flex items-center gap-1.5 cursor-pointer"
+              class="px-3 py-1.5 rounded text-xs transition cursor-pointer"
               :class="activeTab === 'attempts' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
               @click="activeTab = 'attempts'"
             >
-              <span>Tentatives de Livraison</span>
-              <span class="text-[10px] px-1.5 py-0.2 rounded bg-[#090b0e] text-[#8b949e] border border-[#21262d]">
-                {{ selectedEventData.attempts.length }}
+              <span class="flex items-center gap-1.5">
+                <span>Timeline des Tentatives</span>
+                <span class="text-[10px] px-1.5 py-0.2 rounded bg-[#090b0e] text-[#8b949e] border border-[#21262d]">
+                  {{ selectedEventData.attempts.length }}
+                </span>
               </span>
+            </button>
+            <button
+              class="px-3 py-1.5 rounded text-xs transition cursor-pointer"
+              :class="activeTab === 'payload' ? 'bg-[#161b22] text-[#f0f6fc] border border-[#30363d] font-semibold' : 'text-[#8b949e] hover:text-[#f0f6fc]'"
+              @click="activeTab = 'payload'"
+            >
+              Charge Utile (JSON Payload)
             </button>
           </div>
 
-          <!-- Tab 1 : Payload JSON -->
-          <div v-if="activeTab === 'payload'" class="space-y-3">
-            <div class="flex items-center justify-between text-xs text-[#8b949e]">
-              <span class="truncate mr-2">Destination : <strong class="text-[#f0f6fc]">{{ selectedEventData.event.endpoint_url }}</strong></span>
-              <button
-                type="button"
-                @click="copyToClipboard(JSON.stringify(selectedEventData.event.payload, null, 2), 'JSON copié !')"
-                class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#21262d] text-[11px] flex items-center gap-1 cursor-pointer"
-              >
-                <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
-                COPIER
-              </button>
-            </div>
-            <pre class="p-3 bg-[#08090d] border border-[#21262d] rounded text-xs text-emerald-400 overflow-x-auto max-h-72">{{ JSON.stringify(selectedEventData.event.payload, null, 2) }}</pre>
-          </div>
-
-          <!-- Tab 2 : Historique des Tentatives -->
-          <div v-if="activeTab === 'attempts'" class="space-y-2">
-            <div v-if="selectedEventData.attempts.length === 0" class="text-xs text-[#6e7681] p-6 text-center">
-              Aucune tentative enregistrée. Événement en attente de traitement.
+          <!-- Tab 1 : Chronologie des Tentatives (Timeline Visuelle) -->
+          <div v-if="activeTab === 'attempts'" class="space-y-3 font-sans">
+            <div v-if="selectedEventData.attempts.length === 0" class="text-xs text-[#8b949e] p-8 text-center bg-[#08090d] border border-[#21262d] rounded-lg">
+              Aucune tentative effectuée pour le moment. L'événement est en file d'attente d'expédition.
             </div>
             <div
               v-for="att in selectedEventData.attempts"
               :key="att.id"
-              class="p-3 rounded bg-[#090b0e] border border-[#21262d] space-y-1.5 text-xs"
+              class="p-4 rounded-lg bg-[#090b0e] border border-[#21262d] space-y-2.5 text-xs font-mono"
             >
               <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-[#f0f6fc]">#{{ att.attempt_number }}</span>
+                <div class="flex items-center gap-2.5">
+                  <span class="font-bold text-[#f0f6fc] text-xs">Tentative #{{ att.attempt_number }}</span>
                   <span class="text-[#30363d]">•</span>
-                  <span :class="att.response_status >= 200 && att.response_status < 300 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'">
-                    HTTP {{ att.response_status || 'ERR' }}
+                  <span
+                    class="px-2 py-0.5 rounded text-[10px] font-bold border"
+                    :class="att.response_status >= 200 && att.response_status < 300
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-rose-500/10 text-rose-400 border-rose-500/30'"
+                  >
+                    HTTP {{ att.response_status || 'ERREUR RÉSEAU' }}
                   </span>
                   <span class="text-[#30363d]">•</span>
-                  <span class="text-sky-400 tabular-nums">{{ att.latency_ms }} ms</span>
+                  <span class="text-sky-400 tabular-nums text-xs font-semibold">{{ att.latency_ms }} ms</span>
                 </div>
                 <span class="text-[11px] text-[#6e7681] tabular-nums">{{ formatDate(att.created_at || att.attempted_at) }}</span>
               </div>
 
-              <div v-if="att.error_message" class="text-rose-400 bg-rose-950/20 border border-rose-900/30 p-2 rounded text-[11px]">
-                {{ att.error_message }}
+              <!-- Message d'erreur explicite si échec -->
+              <div v-if="att.error_message" class="text-rose-300 bg-rose-950/25 border border-rose-900/40 p-2.5 rounded text-xs font-sans leading-relaxed">
+                <strong class="font-semibold text-rose-200">Diagnostic d'échec :</strong> {{ att.error_message }}
               </div>
 
+              <!-- Snippet du corps de réponse reçu de la cible -->
               <div v-if="att.response_body_snippet" class="space-y-1">
-                <span class="text-[10px] uppercase tracking-wider text-[#6e7681]">Extrait réponse :</span>
-                <pre class="p-2 bg-[#08090d] border border-[#21262d] rounded text-[11px] text-[#8b949e] overflow-x-auto max-h-24">{{ att.response_body_snippet }}</pre>
+                <span class="text-[10px] uppercase tracking-wider text-[#6e7681] font-sans">Réponse renvoyée par le serveur récepteur :</span>
+                <pre class="p-2.5 bg-[#08090d] border border-[#21262d] rounded text-[11px] text-[#8b949e] overflow-x-auto max-h-24">{{ att.response_body_snippet }}</pre>
               </div>
             </div>
+          </div>
+
+          <!-- Tab 2 : Payload JSON -->
+          <div v-if="activeTab === 'payload'" class="space-y-3 font-mono">
+            <div class="flex items-center justify-between text-xs text-[#8b949e]">
+              <span class="truncate mr-2">Cible : <strong class="text-[#f0f6fc]">{{ selectedEventData.event.endpoint_url }}</strong></span>
+              <button
+                type="button"
+                @click="copyToClipboard(JSON.stringify(selectedEventData.event.payload, null, 2), 'JSON copié !')"
+                class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#21262d] text-xs flex items-center gap-1 cursor-pointer"
+              >
+                <UIcon name="i-heroicons-clipboard-document" class="w-3.5 h-3.5" />
+                <span>COPIER LE PAYLOAD</span>
+              </button>
+            </div>
+            <pre class="p-3.5 bg-[#08090d] border border-[#21262d] rounded-lg text-xs text-emerald-400 overflow-x-auto max-h-80 leading-relaxed">{{ JSON.stringify(selectedEventData.event.payload, null, 2) }}</pre>
           </div>
         </div>
 
         <!-- Pied de Modal -->
-        <div class="flex items-center justify-between pt-3 border-t border-[#21262d] text-xs">
-          <span class="text-[11px] text-[#6e7681] truncate">
-            IDEMPOTENCY KEY : {{ selectedEventData.event.idempotency_key || 'NONE' }}
-          </span>
+        <div class="flex items-center justify-between pt-4 border-t border-[#21262d] text-xs font-mono">
+          <div class="text-[11px] text-[#8b949e]">
+            <span>Clé d'idempotence : </span>
+            <code class="text-[#f0f6fc] bg-[#161b22] px-1.5 py-0.5 rounded border border-[#21262d]">
+              {{ selectedEventData.event.idempotency_key || 'Aucune (envoi sans clé)' }}
+            </code>
+          </div>
           <button
             @click="showDetailsModal = false"
-            class="px-3 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] cursor-pointer"
+            class="px-3.5 py-1.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] cursor-pointer"
           >
-            FERMER
+            Fermer
           </button>
         </div>
       </div>
     </UModal>
+
+    <!-- Modal Confirmation Rejeu Massif DLQ -->
+    <ConfirmModal
+      v-model="showDlqConfirmModal"
+      title="Rejouer l'ensemble de la Dead-Letter Queue ?"
+      message="Cette action va réinitialiser le statut de tous les événements actuellement en échec définitif pour reprogrammer immédiatement leur expédition par le worker. Assurez-vous que l'incident réseau ou l'indisponibilité du serveur récepteur a été résolu."
+      confirm-text="Réexpédier toute la DLQ"
+      confirm-color="red"
+      :loading="replayingMass"
+      @confirm="confirmMassReplayDlq"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 const { apiFetch } = useApi();
+const { canOperate } = useAuth();
 const toast = useToast();
 const route = useRoute();
 
@@ -333,16 +419,19 @@ const filterStatus = ref('');
 const endpoints = ref<any[]>([]);
 
 const showDetailsModal = ref(false);
+const showDlqConfirmModal = ref(false);
 const selectedEventData = ref<any>(null);
-const activeTab = ref<'payload' | 'attempts'>('payload');
+const activeTab = ref<'payload' | 'attempts'>('attempts');
 const replayingSingle = ref(false);
+const replayingMass = ref(false);
+const sendingDemo = ref(false);
 
 const statusTabs = [
-  { label: 'TOUS', value: '' },
-  { label: 'DELIVERED', value: 'DELIVERED' },
-  { label: 'PENDING', value: 'PENDING' },
-  { label: 'DEAD_LETTER', value: 'DEAD_LETTER' },
-  { label: 'FAILED', value: 'FAILED' },
+  { label: 'Tous', value: '' },
+  { label: 'Livrés (Succès)', value: 'DELIVERED', dotClass: 'bg-emerald-400' },
+  { label: 'En attente (Retrying)', value: 'PENDING', dotClass: 'bg-amber-400 animate-pulse' },
+  { label: 'Lettre Morte (DLQ)', value: 'DEAD_LETTER', dotClass: 'bg-rose-400' },
+  { label: 'Échecs', value: 'FAILED', dotClass: 'bg-red-500' },
 ];
 
 const fetchEvents = async () => {
@@ -378,6 +467,7 @@ const openEventDetails = async (id: string) => {
     selectedEventData.value = null;
     const res = await apiFetch<any>(`/api/v1/events/${id}`);
     selectedEventData.value = res;
+    activeTab.value = 'attempts';
   } catch (err) {
     toast.add({ title: 'Erreur', description: 'Impossible de charger l\'événement', color: 'red' });
   }
@@ -388,8 +478,8 @@ const handleReplay = async (id: string) => {
     replayingSingle.value = true;
     await apiFetch(`/api/v1/events/${id}/replay`, { method: 'POST' });
     toast.add({
-      title: 'Rejeu programmé',
-      description: 'L\'événement a été réinjecté avec succès.',
+      title: 'Rejeu programmé avec succès',
+      description: 'Le webhook a été réinjecté dans la file d\'expédition immédiate.',
       color: 'emerald',
       icon: 'i-heroicons-check-circle',
     });
@@ -408,12 +498,114 @@ const handleReplay = async (id: string) => {
   }
 };
 
+const promptMassReplayDlq = () => {
+  showDlqConfirmModal.value = true;
+};
+
+const confirmMassReplayDlq = async () => {
+  try {
+    replayingMass.value = true;
+    const res = await apiFetch<any>('/api/v1/events/replay-dlq', { method: 'POST' });
+    toast.add({
+      title: 'File DLQ reprogrammée',
+      description: `${res.count || 0} événement(s) replacé(s) en file d'attente d'expédition.`,
+      color: 'emerald',
+      icon: 'i-heroicons-check-circle',
+    });
+    showDlqConfirmModal.value = false;
+    await fetchEvents();
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur de rejeu DLQ',
+      description: err?.data?.error?.message || 'Impossible de reprogrammer la file DLQ.',
+      color: 'red',
+    });
+  } finally {
+    replayingMass.value = false;
+  }
+};
+
+const sendDemoWebhook = async () => {
+  if (endpoints.value.length === 0) return;
+  try {
+    sendingDemo.value = true;
+    const target = endpoints.value[0];
+    const res = await apiFetch<any>('/api/v1/events', {
+      method: 'POST',
+      body: {
+        endpoint_id: target.id,
+        event_type: 'order.payment_completed',
+        idempotency_key: `pay_${Date.now()}`,
+        payload: {
+          order_id: `ord_${Math.floor(Math.random() * 100000)}`,
+          amount_cents: 4999,
+          currency: 'EUR',
+          customer: {
+            name: 'Jean Dupont',
+            email: 'jean.dupont@example.com',
+          },
+          status: 'paid',
+        },
+      },
+    });
+
+    toast.add({
+      title: 'Événement de démonstration ingéré !',
+      description: `Accepté (ID: ${res.event_id?.slice(0, 8)}...). En cours de livraison.`,
+      color: 'emerald',
+      icon: 'i-heroicons-check-circle',
+    });
+
+    await fetchEvents();
+  } catch (err: any) {
+    toast.add({
+      title: 'Erreur d\'ingestion',
+      description: err?.data?.error?.message || 'Impossible d\'injecter l\'événement de test.',
+      color: 'red',
+    });
+  } finally {
+    sendingDemo.value = false;
+  }
+};
+
 const copyToClipboard = async (text: string, msg: string) => {
   try {
     await navigator.clipboard.writeText(text);
     toast.add({ title: msg, color: 'emerald', timeout: 2000 });
   } catch {
     toast.add({ title: 'Échec de copie', color: 'red' });
+  }
+};
+
+const getStatusHumanLabel = (status: string) => {
+  switch (status) {
+    case 'DELIVERED':
+      return 'Livré avec succès';
+    case 'PENDING':
+      return 'En attente de réessai';
+    case 'DEAD_LETTER':
+      return 'Échec définitif (DLQ)';
+    case 'FAILED':
+      return 'Échoué';
+    case 'PROCESSING':
+      return 'Envoi en cours';
+    default:
+      return status;
+  }
+};
+
+const getStatusDescription = (status: string) => {
+  switch (status) {
+    case 'DELIVERED':
+      return 'Le serveur cible a répondu avec un code HTTP 2xx.';
+    case 'PENDING':
+      return 'La tentative précédente a échoué. Un nouvel essai est programmé.';
+    case 'DEAD_LETTER':
+      return 'Le nombre maximal de 5 tentatives est épuisé.';
+    case 'FAILED':
+      return 'Livraison impossible ou annulée.';
+    default:
+      return '';
   }
 };
 
@@ -427,6 +619,8 @@ const getStatusBadgeClass = (status: string) => {
       return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
     case 'FAILED':
       return 'bg-red-500/10 text-red-400 border-red-500/30';
+    case 'PROCESSING':
+      return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
     default:
       return 'bg-zinc-800 text-zinc-400 border-zinc-700';
   }
@@ -442,9 +636,22 @@ const getStatusDotClass = (status: string) => {
       return 'bg-rose-400';
     case 'FAILED':
       return 'bg-red-500';
+    case 'PROCESSING':
+      return 'bg-sky-400 animate-spin';
     default:
       return 'bg-zinc-500';
   }
+};
+
+const formatCountdown = (isoDate: string) => {
+  if (!isoDate) return '';
+  const target = new Date(isoDate).getTime();
+  const now = Date.now();
+  const diffSec = Math.round((target - now) / 1000);
+  if (diffSec <= 0) return 'Réessai imminent...';
+  if (diffSec < 60) return `Réessai dans ${diffSec}s`;
+  const diffMin = Math.round(diffSec / 60);
+  return `Réessai dans ~${diffMin}m`;
 };
 
 const formatDate = (isoStr: string) => {

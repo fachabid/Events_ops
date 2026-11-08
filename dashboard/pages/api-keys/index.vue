@@ -14,11 +14,12 @@
 
       <div class="flex items-center gap-2">
         <button
+          v-if="canOperate"
           @click="openCreateModal"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold flex items-center gap-1.5 transition cursor-pointer"
+          class="text-xs font-mono px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
         >
           <UIcon name="i-heroicons-plus" class="w-3.5 h-3.5" />
-          <span>GÉNÉRER UNE CLÉ</span>
+          <span>Générer une clé</span>
         </button>
       </div>
     </div>
@@ -111,25 +112,18 @@
                 </div>
               </td>
 
+              <!-- Statut (Indicateur Passif - Zéro confusion bouton) -->
               <td class="py-3.5 px-4">
-                <UBadge
-                  v-if="k.is_active"
-                  color="emerald"
-                  variant="subtle"
-                  size="xs"
-                  class="font-bold tracking-wide"
+                <div
+                  class="inline-flex items-center gap-2 text-xs font-sans text-[#c9d1d9] cursor-default select-none"
+                  :title="k.is_active ? 'Clé opérationnelle pour l\'ingestion de webhooks' : 'Clé révoquée : tout appel sera rejeté avec une erreur 401'"
                 >
-                  ACTIF
-                </UBadge>
-                <UBadge
-                  v-else
-                  color="red"
-                  variant="subtle"
-                  size="xs"
-                  class="font-bold tracking-wide"
-                >
-                  RÉVOQUÉ
-                </UBadge>
+                  <span
+                    class="w-2 h-2 rounded-full shrink-0"
+                    :class="k.is_active ? 'bg-emerald-400 ring-2 ring-emerald-400/20' : 'bg-rose-500'"
+                  ></span>
+                  <span class="font-medium">{{ k.is_active ? 'Actif' : 'Révoqué' }}</span>
+                </div>
               </td>
 
               <td class="py-3.5 px-4 font-mono text-slate-300 text-xs">
@@ -143,51 +137,49 @@
               <td class="py-3.5 px-4 text-right" @click.stop>
                 <div class="flex items-center justify-end gap-1.5">
                   <!-- Action Voir les détails & snippets -->
-                  <UButton
-                    icon="i-heroicons-eye"
-                    color="gray"
-                    variant="ghost"
-                    size="xs"
-                    class="text-slate-400 hover:text-white"
-                    title="Voir les détails et snippets d'intégration"
+                  <button
+                    type="button"
                     @click="openDetails(k)"
-                  />
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
+                    title="Voir les détails et snippets d'intégration"
+                  >
+                    <UIcon name="i-heroicons-eye" class="w-4 h-4" />
+                  </button>
 
                   <!-- Action Clé Active : Révoquer -->
-                  <UButton
-                    v-if="k.is_active"
-                    icon="i-heroicons-no-symbol"
-                    color="amber"
-                    variant="ghost"
-                    size="xs"
-                    class="text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
-                    title="Révoquer cette clé (désactivation)"
+                  <button
+                    v-if="canOperate && k.is_active"
+                    type="button"
                     @click="promptRevoke(k)"
-                  />
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-medium text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 active:scale-95 border border-amber-500/30 shadow-xs transition-all cursor-pointer"
+                    title="Révoquer cette clé (désactivation)"
+                  >
+                    <UIcon name="i-heroicons-no-symbol" class="w-3.5 h-3.5" />
+                    <span>Révoquer</span>
+                  </button>
 
                   <!-- Action Clé Révoquée : Réactiver -->
-                  <UButton
-                    v-if="!k.is_active"
-                    icon="i-heroicons-arrow-path"
-                    color="emerald"
-                    variant="ghost"
-                    size="xs"
-                    class="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
-                    title="Réactiver cette clé d'API"
+                  <button
+                    v-if="canOperate && !k.is_active"
+                    type="button"
                     @click="handleReactivate(k)"
-                  />
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 active:scale-95 border border-emerald-500/30 shadow-xs transition-all cursor-pointer"
+                    title="Réactiver cette clé d'API"
+                  >
+                    <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
+                    <span>Réactiver</span>
+                  </button>
 
                   <!-- Action Clé Révoquée : Supprimer Définitivement -->
-                  <UButton
-                    v-if="!k.is_active"
-                    icon="i-heroicons-trash"
-                    color="red"
-                    variant="ghost"
-                    size="xs"
-                    class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                    title="Supprimer définitivement de la base"
+                  <button
+                    v-if="isAdmin && !k.is_active"
+                    type="button"
                     @click="promptPermanentDelete(k)"
-                  />
+                    class="p-1.5 rounded-md text-[#8b949e] hover:text-rose-400 bg-[#161b22] hover:bg-rose-500/15 border border-[#30363d]/60 hover:border-rose-500/30 active:scale-95 shadow-xs transition-all cursor-pointer"
+                    title="Supprimer définitivement de la base"
+                  >
+                    <UIcon name="i-heroicons-trash" class="w-4 h-4" />
+                  </button>
                 </div>
               </td>
             </tr>
@@ -299,6 +291,27 @@
                 {{ copied ? 'Copié !' : 'Copier' }}
               </UButton>
             </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1">
+            <div class="flex items-center justify-between">
+              <label class="block text-slate-300 text-xs font-medium">Commande d'ingestion cURL prête à l'emploi :</label>
+              <button
+                type="button"
+                class="text-[10px] text-emerald-400 hover:underline font-mono cursor-pointer"
+                @click="copyCreatedCurlSnippet"
+              >
+                COPIER CURL
+              </button>
+            </div>
+            <pre class="p-3 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono text-emerald-400 overflow-x-auto select-all leading-relaxed">curl -X POST http://localhost:3000/api/v1/events \
+  -H "X-API-Key: {{ createdRawKey }}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "endpoint_id": "&lt;ID_DESTINATION&gt;",
+    "event_type": "user.signup",
+    "payload": { "user_id": 42, "email": "dev@example.com" }
+  }'</pre>
           </div>
 
           <div class="flex justify-end pt-3 border-t border-slate-800">
@@ -437,7 +450,7 @@
 
         <!-- Pied de Modal : Actions -->
         <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-800">
-          <div class="flex flex-wrap items-center gap-2">
+          <div v-if="canOperate" class="flex flex-wrap items-center gap-2">
             <UButton
               v-if="selectedApiKey.is_active"
               icon="i-heroicons-no-symbol"
@@ -459,6 +472,7 @@
                 Réactiver la clé
               </UButton>
               <UButton
+                v-if="isAdmin"
                 icon="i-heroicons-trash"
                 color="red"
                 variant="outline"
@@ -469,6 +483,7 @@
               </UButton>
             </template>
           </div>
+          <div v-else></div>
 
           <UButton color="gray" size="sm" class="self-end sm:self-auto shrink-0" @click="showDetailsModal = false">Fermer</UButton>
         </div>
@@ -492,6 +507,7 @@
 
 <script setup lang="ts">
 const { apiFetch } = useApi();
+const { canOperate, isAdmin } = useAuth();
 const toast = useToast();
 
 const apiKeys = ref<any[]>([]);
@@ -525,16 +541,25 @@ const filteredKeys = computed(() => {
 });
 
 const formatPermissions = (perms: any): string[] => {
-  if (Array.isArray(perms)) return perms;
-  if (typeof perms === 'string') {
+  let list: string[] = [];
+  if (Array.isArray(perms)) list = perms;
+  else if (typeof perms === 'string') {
     try {
       const parsed = JSON.parse(perms);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) list = parsed;
+      else list = [perms];
     } catch {
-      return [perms];
+      list = [perms];
     }
+  } else {
+    list = ['events:write'];
   }
-  return ['events:write'];
+
+  return list.map((p) => {
+    if (p === 'events:write') return 'Ingestion (events:write)';
+    if (p === 'events:read') return 'Lecture (events:read)';
+    return p;
+  });
 };
 
 const fetchKeys = async () => {
@@ -636,6 +661,12 @@ const copyKey = async () => {
       color: 'red',
     });
   }
+};
+
+const copyCreatedCurlSnippet = () => {
+  if (!createdRawKey.value) return;
+  const curlCmd = `curl -X POST http://localhost:3000/api/v1/events -H "X-API-Key: ${createdRawKey.value}" -H "Content-Type: application/json" -d '{"endpoint_id": "<ID_DESTINATION>", "event_type": "user.signup", "payload": {"user_id": 42}}'`;
+  copySnippetText(curlCmd, 'Commande cURL copiée !');
 };
 
 const closeModal = () => {

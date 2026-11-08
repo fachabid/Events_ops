@@ -51,11 +51,29 @@ export function useAuth() {
     }
   };
 
+  const isAdmin = computed(() => user.value?.role === 'ADMIN');
+  const canOperate = computed(() => user.value?.role === 'ADMIN' || user.value?.role === 'OPERATOR');
+  const roleHumanLabel = computed(() => {
+    switch (user.value?.role) {
+      case 'ADMIN':
+        return 'Administrateur';
+      case 'OPERATOR':
+        return 'Opérateur';
+      case 'VIEWER':
+        return 'Observateur';
+      default:
+        return user.value?.role || 'Opérateur';
+    }
+  });
+
   return {
     user,
     loading,
     initialized,
     isAuthenticated: computed(() => !!user.value),
+    isAdmin,
+    canOperate,
+    roleHumanLabel,
     fetchUser,
     login,
     logout,
