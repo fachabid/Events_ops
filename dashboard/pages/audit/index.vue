@@ -8,7 +8,7 @@
             Registre & Piste d'Audit
           </h1>
           <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
-            Registre immuable
+            REGISTRE IMMUABLE
           </span>
         </div>
         <p class="text-xs text-[#8b949e] mt-1 font-sans">
@@ -20,7 +20,7 @@
         <button
           @click="fetchLogs"
           :disabled="loading"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#1f242c] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
         >
           <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
           <span>Actualiser</span>
@@ -28,15 +28,92 @@
       </div>
     </div>
 
-    <!-- Barre de filtres avancée -->
-    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 flex flex-col md:flex-row gap-3 items-center justify-between text-xs font-mono">
-      <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+    <!-- Cartes Métriques Interactives (Filtres Rapides 1-Clic) -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <!-- Total Logs -->
+      <button
+        type="button"
+        @click="resetFilters"
+        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
+        :class="!selectedAction && !selectedUserId && !searchQuery ? 'bg-[#161b22] border-emerald-500/50 ring-1 ring-emerald-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
+      >
+        <div class="text-[10px] text-[#8b949e] uppercase tracking-wider font-sans font-medium flex items-center justify-between">
+          <span>Total Piste d'Audit</span>
+          <UIcon name="i-heroicons-document-text" class="w-4 h-4 text-[#8b949e]" />
+        </div>
+        <div class="text-xl font-bold text-[#f0f6fc] mt-1 tabular-nums">{{ stats.total }}</div>
+        <div class="text-[10px] text-[#6e7681] mt-0.5">Événements enregistrés</div>
+      </button>
+
+      <!-- Activité du Jour -->
+      <div class="p-3.5 rounded-lg border text-left font-mono bg-[#0d1117] border-[#21262d]">
+        <div class="text-[10px] text-emerald-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
+          <span>Aujourd'hui (UTC)</span>
+          <UIcon name="i-heroicons-bolt" class="w-4 h-4 text-emerald-400" />
+        </div>
+        <div class="text-xl font-bold text-emerald-400 mt-1 tabular-nums">{{ stats.today }}</div>
+        <div class="text-[10px] text-[#6e7681] mt-0.5">Actions exécutées ce jour</div>
+      </div>
+
+      <!-- Actions de Sécurité & Accès -->
+      <button
+        type="button"
+        @click="selectedAction = 'USER_LOGIN'; handleFilterChange()"
+        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
+        :class="selectedAction.startsWith('USER_') ? 'bg-[#161b22] border-sky-500/50 ring-1 ring-sky-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
+      >
+        <div class="text-[10px] text-sky-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
+          <span>Sécurité & Accès</span>
+          <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-sky-400" />
+        </div>
+        <div class="text-xl font-bold text-sky-400 mt-1 tabular-nums">{{ stats.auth_actions }}</div>
+        <div class="text-[10px] text-[#6e7681] mt-0.5">Connexions & rôles</div>
+      </button>
+
+      <!-- Résilience & Rejeux -->
+      <button
+        type="button"
+        @click="selectedAction = 'EVENT_REPLAYED'; handleFilterChange()"
+        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
+        :class="selectedAction.includes('REPLAY') || selectedAction.includes('CIRCUIT') ? 'bg-[#161b22] border-amber-500/50 ring-1 ring-amber-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
+      >
+        <div class="text-[10px] text-amber-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
+          <span>Résilience & Rejeux</span>
+          <UIcon name="i-heroicons-arrow-path" class="w-4 h-4 text-amber-400" />
+        </div>
+        <div class="text-xl font-bold text-amber-400 mt-1 tabular-nums">{{ stats.resilience_actions }}</div>
+        <div class="text-[10px] text-[#6e7681] mt-0.5">Rejeux DLQ & disjoncteurs</div>
+      </button>
+    </div>
+
+    <!-- Barre de Recherche et Filtres Haute Densité -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 space-y-3 font-mono text-xs">
+      <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+        <!-- Recherche textuelle -->
+        <div class="relative flex-1">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-[#8b949e] absolute left-3 top-2.5" />
+          <input
+            v-model="searchQuery"
+            @input="onSearchInput"
+            type="text"
+            placeholder="Rechercher par opérateur, email, IP, cible UUID ou détail JSON..."
+            class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-9 pr-8 py-1.5 text-xs text-[#f0f6fc] placeholder-[#6e7681] focus:outline-none focus:border-emerald-500 font-mono"
+          />
+          <button
+            v-if="searchQuery"
+            @click="searchQuery = ''; offset = 0; fetchLogs()"
+            class="absolute right-2.5 top-2.5 text-[#8b949e] hover:text-[#f0f6fc] cursor-pointer"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
+          </button>
+        </div>
+
         <!-- Filtre par Opérateur -->
-        <div class="flex items-center gap-2">
-          <label class="text-[11px] text-[#6e7681] uppercase tracking-wider">Opérateur :</label>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <label class="text-[10px] text-[#6e7681] uppercase tracking-wider">Opérateur :</label>
           <select
             v-model="selectedUserId"
-            class="bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
+            class="bg-[#161b22] border border-[#30363d] rounded-md px-2.5 py-1.5 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none font-mono"
             @change="handleFilterChange"
           >
             <option value="">Tous les opérateurs</option>
@@ -46,12 +123,12 @@
           </select>
         </div>
 
-        <!-- Filtre par Type d'Action -->
-        <div class="flex items-center gap-2">
-          <label class="text-[11px] text-[#6e7681] uppercase tracking-wider">Action :</label>
+        <!-- Filtre par Action -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <label class="text-[10px] text-[#6e7681] uppercase tracking-wider">Action :</label>
           <select
             v-model="selectedAction"
-            class="bg-[#161b22] border border-[#30363d] rounded px-2.5 py-1 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none"
+            class="bg-[#161b22] border border-[#30363d] rounded-md px-2.5 py-1.5 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none font-mono"
             @change="handleFilterChange"
           >
             <option value="">Toutes les actions</option>
@@ -86,39 +163,49 @@
             </optgroup>
           </select>
         </div>
-      </div>
 
-      <!-- Indicateur de filtre actif & Bouton Réinitialiser -->
-      <div v-if="selectedUserId || selectedAction" class="flex items-center gap-2">
-        <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Filtre actif</span>
+        <!-- Bouton de réinitialisation si filtre actif -->
         <button
-          class="px-2 py-0.5 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] text-xs flex items-center gap-1 cursor-pointer"
+          v-if="searchQuery || selectedUserId || selectedAction"
           @click="resetFilters"
+          class="text-xs font-mono px-2.5 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] transition cursor-pointer shrink-0"
         >
-          <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
-          <span>Réinitialiser</span>
+          Réinitialiser
         </button>
       </div>
     </div>
 
     <!-- Tableau d'Audit Haute Densité -->
     <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
-      <div v-if="loading" class="p-10 text-center text-xs text-[#8b949e]">
+      <div v-if="loading" class="p-12 text-center text-xs text-[#8b949e]">
+        <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-400" />
         Interrogation de la piste d'audit immuable...
       </div>
-      <div v-else-if="!logs || logs.length === 0" class="p-10 text-center text-xs text-[#8b949e]">
-        Aucune entrée trouvée correspondant aux critères sélectionnés.
+      <div v-else-if="!logs || logs.length === 0" class="p-12 text-center text-xs text-[#8b949e]">
+        <UIcon name="i-heroicons-document-magnifying-glass" class="w-8 h-8 text-[#6e7681] mx-auto mb-2" />
+        <p class="text-[#f0f6fc] font-semibold">Aucune entrée d'audit trouvée</p>
+        <p class="text-[11px] text-[#6e7681] mt-1">
+          {{ searchQuery || selectedUserId || selectedAction ? 'Aucun résultat ne correspond aux filtres appliqués.' : 'Les actions des opérateurs apparaîtront ici de façon immuable.' }}
+        </p>
+        <button
+          v-if="searchQuery || selectedUserId || selectedAction"
+          @click="resetFilters"
+          class="mt-3 text-xs font-mono px-3 py-1 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] hover:bg-[#21262d] cursor-pointer inline-flex items-center gap-1.5"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
+          <span>Effacer les filtres</span>
+        </button>
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
+        <table class="w-full text-left border-collapse text-xs font-mono">
           <thead>
             <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] text-[#6e7681] uppercase tracking-wider">
-              <th class="py-2 px-3">Date & Heure</th>
-              <th class="py-2 px-3">Opérateur</th>
-              <th class="py-2 px-3">Action</th>
-              <th class="py-2 px-3">Cible</th>
-              <th class="py-2 px-3">Adresse IP</th>
-              <th class="py-2 px-3 text-right">Détails</th>
+              <th class="py-2.5 px-3">Date & Heure (UTC)</th>
+              <th class="py-2.5 px-3">Opérateur</th>
+              <th class="py-2.5 px-3">Action</th>
+              <th class="py-2.5 px-3">Cible</th>
+              <th class="py-2.5 px-3">Origine Réseau</th>
+              <th class="py-2.5 px-3 text-right">Détails</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[#21262d]">
@@ -182,24 +269,30 @@
         </table>
       </div>
 
-      <!-- Pagination -->
-      <div class="p-3 border-t border-[#21262d] bg-[#090b0e] flex items-center justify-between text-xs text-[#8b949e]">
-        <div>Total : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> entrées</div>
+      <!-- Pagination Standardisée -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-3.5 py-3 border-t border-[#21262d] bg-[#090b0e] text-xs font-mono text-[#8b949e]">
+        <div class="flex items-center gap-2">
+          <span>Total : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> entrée(s)</span>
+          <span class="text-[#30363d]">•</span>
+          <span>Page <strong class="text-[#f0f6fc]">{{ currentPage }}</strong> sur <strong class="text-[#f0f6fc]">{{ totalPages }}</strong></span>
+        </div>
+
         <div class="flex items-center gap-2">
           <button
-            :disabled="offset === 0"
-            @click="offset = Math.max(0, offset - limit); fetchLogs()"
-            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+            @click="prevPage"
+            :disabled="offset === 0 || loading"
+            class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex items-center gap-1"
           >
-            Précédent
+            <UIcon name="i-heroicons-chevron-left" class="w-3.5 h-3.5" />
+            <span>Précédent</span>
           </button>
-          <span class="text-[11px] px-2 text-[#f0f6fc]">Page {{ Math.floor(offset / limit) + 1 }}</span>
           <button
-            :disabled="offset + limit >= totalLogs"
-            @click="offset += limit; fetchLogs()"
-            class="px-2 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+            @click="nextPage"
+            :disabled="offset + limit >= totalLogs || loading"
+            class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex items-center gap-1"
           >
-            Suivant
+            <span>Suivant</span>
+            <UIcon name="i-heroicons-chevron-right" class="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -207,7 +300,7 @@
 
     <!-- Modal Détails JSON d'Audit -->
     <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
-      <div v-if="selectedLog" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono">
+      <div v-if="selectedLog" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono text-xs">
         <div class="flex items-center justify-between border-b border-[#21262d] pb-3">
           <div>
             <div class="flex items-center gap-2">
@@ -223,13 +316,13 @@
               Par <strong class="text-[#f0f6fc]">{{ selectedLog.user_name || 'Système' }}</strong> le {{ formatDate(selectedLog.created_at) }}
             </p>
           </div>
-          <button @click="showDetailsModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1">
+          <button @click="showDetailsModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1 cursor-pointer">
             <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
           </button>
         </div>
 
         <!-- Contexte Cible & Réseau -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#08090d] p-3 rounded border border-[#21262d]">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#161b22] p-3 rounded-md border border-[#21262d]">
           <div class="min-w-0">
             <span class="text-[10px] uppercase tracking-wider text-[#6e7681] block">Cible de l'action :</span>
             <span class="text-emerald-400 font-semibold truncate block mt-0.5">{{ selectedLog.target_type }}</span>
@@ -247,24 +340,24 @@
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-1 text-xs">
+          <div class="flex items-center justify-between mb-1.5 text-xs">
             <span class="text-[10px] uppercase tracking-wider text-[#6e7681]">Métadonnées (Audit Payload) :</span>
             <button
               v-if="selectedLog.details && Object.keys(selectedLog.details).length > 0"
               @click="copyJson(selectedLog.details)"
-              class="px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#21262d] text-[10px] flex items-center gap-1 cursor-pointer"
+              class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] text-[10px] flex items-center gap-1 cursor-pointer"
             >
-              <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3" />
+              <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3 text-emerald-400" />
               <span>Copier JSON</span>
             </button>
           </div>
-          <pre class="p-3 bg-[#08090d] border border-[#21262d] rounded text-xs text-emerald-400 overflow-x-auto max-h-72">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
+          <pre class="p-3.5 bg-[#090b0e] border border-[#21262d] rounded-md text-xs text-emerald-400 overflow-x-auto max-h-72 leading-relaxed font-mono">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
         </div>
 
-        <div class="flex justify-end pt-2 border-t border-[#21262d]">
+        <div class="flex justify-end pt-3 border-t border-[#21262d]">
           <button
             @click="showDetailsModal = false"
-            class="px-3 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] border border-[#21262d] cursor-pointer text-xs"
+            class="px-3.5 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] cursor-pointer text-xs"
           >
             Fermer
           </button>
@@ -279,6 +372,53 @@ const route = useRoute();
 const router = useRouter();
 const { apiFetch } = useApi();
 const toast = useToast();
+
+const logs = ref<any[]>([]);
+const totalLogs = ref(0);
+const usersList = ref<any[]>([]);
+const loading = ref(false);
+const limit = ref(25);
+const offset = ref(0);
+
+const searchQuery = ref('');
+const selectedUserId = ref<string>((route.query.userId as string) || '');
+const selectedAction = ref<string>('');
+
+const stats = reactive({
+  total: 0,
+  today: 0,
+  auth_actions: 0,
+  resilience_actions: 0,
+});
+
+const showDetailsModal = ref(false);
+const selectedLog = ref<any>(null);
+
+const currentPage = computed(() => Math.floor(offset.value / limit.value) + 1);
+const totalPages = computed(() => Math.max(1, Math.ceil(totalLogs.value / limit.value)));
+
+const prevPage = () => {
+  if (offset.value > 0) {
+    offset.value = Math.max(0, offset.value - limit.value);
+    fetchLogs();
+  }
+};
+
+const nextPage = () => {
+  if (offset.value + limit.value < totalLogs.value) {
+    offset.value += limit.value;
+    fetchLogs();
+  }
+};
+
+let searchTimer: any = null;
+const onSearchInput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    offset.value = 0;
+    fetchLogs();
+  }, 250);
+};
 
 const copyJson = async (data: any) => {
   try {
@@ -299,22 +439,9 @@ const copyJson = async (data: any) => {
   }
 };
 
-const logs = ref<any[]>([]);
-const totalLogs = ref(0);
-const usersList = ref<any[]>([]);
-const loading = ref(false);
-const limit = ref(25);
-const offset = ref(0);
-
-const selectedUserId = ref<string>((route.query.userId as string) || '');
-const selectedAction = ref<string>('');
-
-const showDetailsModal = ref(false);
-const selectedLog = ref<any>(null);
-
 const fetchUsersList = async () => {
   try {
-    const res = await apiFetch<any>('/api/v1/users');
+    const res = await apiFetch<any>('/api/v1/users?all=true');
     usersList.value = res.users || [];
   } catch (err) {
     console.error('Erreur chargement liste utilisateurs pour filtres :', err);
@@ -324,17 +451,33 @@ const fetchUsersList = async () => {
 const fetchLogs = async () => {
   try {
     loading.value = true;
-    let url = `/api/v1/audit-logs?limit=${limit.value}&offset=${offset.value}`;
-    if (selectedUserId.value) {
-      url += `&userId=${encodeURIComponent(selectedUserId.value)}`;
-    }
-    if (selectedAction.value) {
-      url += `&action=${encodeURIComponent(selectedAction.value)}`;
+    const params = new URLSearchParams({
+      limit: String(limit.value),
+      offset: String(offset.value),
+    });
+
+    if (searchQuery.value.trim()) {
+      params.append('search', searchQuery.value.trim());
     }
 
-    const res = await apiFetch<any>(url);
+    if (selectedUserId.value) {
+      params.append('userId', selectedUserId.value);
+    }
+
+    if (selectedAction.value) {
+      params.append('action', selectedAction.value);
+    }
+
+    const res = await apiFetch<any>(`/api/v1/audit-logs?${params.toString()}`);
     logs.value = res.logs || res.audit_logs || [];
     totalLogs.value = res.total || 0;
+
+    if (res.stats) {
+      stats.total = res.stats.total ?? 0;
+      stats.today = res.stats.today ?? 0;
+      stats.auth_actions = res.stats.auth_actions ?? 0;
+      stats.resilience_actions = res.stats.resilience_actions ?? 0;
+    }
   } catch (err) {
     console.error('Erreur chargement logs :', err);
   } finally {
@@ -361,6 +504,7 @@ const filterByUser = (userId: string) => {
 const resetFilters = () => {
   selectedUserId.value = '';
   selectedAction.value = '';
+  searchQuery.value = '';
   offset.value = 0;
   router.replace({ query: {} });
   fetchLogs();

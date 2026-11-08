@@ -72,17 +72,41 @@ export class AuditService {
   }
 
   /**
-   * Récupère la liste paginée des logs d'audit pour le dashboard.
+   * Récupère la liste paginée des logs d'audit avec recherche, filtres et statistiques globales.
    */
-  static async list(options: { limit?: number; offset?: number; action?: string; userId?: string } = {}) {
+  static async list(options: {
+    limit?: number;
+    offset?: number;
+    action?: string;
+    userId?: string;
+    targetType?: string;
+    search?: string;
+  } = {}) {
     const limit = options.limit || 50;
     const offset = options.offset || 0;
     const params: any[] = [];
     const conditions: string[] = [];
 
+    if (options.search && options.search.trim()) {
+      params.push(`%${options.search.trim()}%`);
+      conditions.push(`(
+        u.name ILIKE $${params.length} OR
+        u.email ILIKE $${params.length} OR
+        a.target_id ILIKE $${params.length} OR
+        a.ip_address ILIKE $${params.length} OR
+        a.action ILIKE $${params.length} OR
+        a.details::text ILIKE $${params.length}
+      )`);
+    }
+
     if (options.action) {
       params.push(options.action);
       conditions.push(`a.action = $${params.length}`);
+    }
+
+    if (options.targetType) {
+      params.push(options.targetType);
+      conditions.push(`a.target_type = $${params.length}`);
     }
 
     if (options.userId) {
@@ -103,11 +127,26 @@ export class AuditService {
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
 
-    const countSql = `SELECT count(*)::int as total FROM audit_logs a ${whereClause}`;
+    const countSql = `
+      SELECT count(*)::int as total
+      FROM audit_logs a
+      LEFT JOIN users u ON a.user_id = u.id
+      ${whereClause}
+    `;
 
-    const [dataRes, countRes] = await Promise.all([
+    const statsSql = `
+      SELECT
+        COUNT(*)::int as total,
+        COUNT(*) FILTER (WHERE a.created_at >= CURRENT_DATE)::int as today,
+        COUNT(*) FILTER (WHERE a.action LIKE 'USER_%')::int as auth_actions,
+        COUNT(*) FILTER (WHERE a.action LIKE '%REPLAY%' OR a.action LIKE '%CIRCUIT%')::int as resilience_actions
+      FROM audit_logs a
+    `;
+
+    const [dataRes, countRes, statsRes] = await Promise.all([
       query(dataSql, [...params, limit, offset]),
       query(countSql, params),
+      query(statsSql),
     ]);
 
     return {
@@ -116,6 +155,7 @@ export class AuditService {
       total: countRes.rows[0]?.total || 0,
       limit,
       offset,
+      stats: statsRes.rows[0] || { total: 0, today: 0, auth_actions: 0, resilience_actions: 0 },
     };
   }
 }
