@@ -620,7 +620,7 @@ const fetchEvents = async () => {
 
 const fetchEndpoints = async () => {
   try {
-    const res = await apiFetch<any>('/api/v1/endpoints');
+    const res = await apiFetch<any>('/api/v1/endpoints?all=true');
     endpoints.value = res.endpoints;
   } catch (err) {
     console.error('Erreur chargement endpoints :', err);

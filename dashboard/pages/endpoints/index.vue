@@ -52,44 +52,202 @@
       </p>
     </div>
 
-    <!-- Métriques Synthétiques de Santé des Destinations -->
+    <!-- Métriques Synthétiques & Raccourcis de Filtrage -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="p-3 bg-[#0d1117] rounded-lg border border-[#21262d] font-mono">
+      <!-- Total Destinations -->
+      <button
+        type="button"
+        @click="resetFilters"
+        class="p-3 bg-[#0d1117] hover:bg-[#161b22] rounded-lg border font-mono text-left transition cursor-pointer"
+        :class="!hasActiveFilters ? 'border-emerald-500/50 shadow-xs' : 'border-[#21262d]'"
+        title="Afficher toutes les destinations sans filtre"
+      >
         <span class="text-[10px] text-[#8b949e] uppercase tracking-wider block">Total Destinations</span>
-        <span class="text-lg font-bold text-[#f0f6fc] mt-0.5 block tabular-nums">{{ endpoints.length }}</span>
-      </div>
+        <span class="text-lg font-bold text-[#f0f6fc] mt-0.5 block tabular-nums">{{ stats.total }}</span>
+        <span class="text-[10px] text-[#6e7681] block mt-0.5">flotte complète</span>
+      </button>
 
-      <div class="p-3 bg-[#0d1117] rounded-lg border border-[#21262d] font-mono">
+      <!-- Cibles Actives -->
+      <button
+        type="button"
+        @click="toggleActiveFilter('true')"
+        class="p-3 bg-[#0d1117] hover:bg-[#161b22] rounded-lg border font-mono text-left transition cursor-pointer"
+        :class="filterActive === 'true' ? 'border-emerald-500/60 bg-emerald-950/15 shadow-xs' : 'border-[#21262d]'"
+        title="Filtrer uniquement les cibles actives"
+      >
         <span class="text-[10px] text-[#8b949e] uppercase tracking-wider block">Cibles Actives</span>
         <div class="flex items-center gap-1.5 mt-0.5">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span class="text-lg font-bold text-emerald-400 tabular-nums">
-            {{ endpoints.filter(e => e.is_active).length }}
-          </span>
-          <span class="text-xs text-[#8b949e]">/ {{ endpoints.length }}</span>
+          <span class="text-lg font-bold text-emerald-400 tabular-nums">{{ stats.active }}</span>
+          <span class="text-xs text-[#8b949e]">/ {{ stats.total }}</span>
         </div>
-      </div>
+        <span class="text-[10px] text-emerald-400/80 block mt-0.5">reçoivent le flux</span>
+      </button>
 
-      <div class="p-3 bg-[#0d1117] rounded-lg border border-[#21262d] font-mono">
+      <!-- Disjoncteurs Sains -->
+      <button
+        type="button"
+        @click="toggleCircuitFilter('CLOSED')"
+        class="p-3 bg-[#0d1117] hover:bg-[#161b22] rounded-lg border font-mono text-left transition cursor-pointer"
+        :class="filterCircuit === 'CLOSED' ? 'border-emerald-500/60 bg-emerald-950/15 shadow-xs' : 'border-[#21262d]'"
+        title="Filtrer les cibles en trafic nominal (CLOSED)"
+      >
         <span class="text-[10px] text-[#8b949e] uppercase tracking-wider block">Disjoncteurs Sains</span>
         <div class="flex items-center gap-1.5 mt-0.5">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span class="text-lg font-bold text-[#f0f6fc] tabular-nums">
-            {{ endpoints.filter(e => (e.circuit_state || 'CLOSED') === 'CLOSED').length }}
+          <span class="text-lg font-bold text-[#f0f6fc] tabular-nums">{{ stats.closed }}</span>
+        </div>
+        <span class="text-[10px] text-[#8b949e] block mt-0.5">en trafic nominal</span>
+      </button>
+
+      <!-- Disjoncteurs Déclenchés -->
+      <button
+        type="button"
+        @click="toggleCircuitFilter('OPEN')"
+        class="p-3 rounded-lg border font-mono text-left transition cursor-pointer"
+        :class="filterCircuit === 'OPEN'
+          ? 'border-rose-500/70 bg-rose-950/25 shadow-xs'
+          : (stats.tripped > 0 ? 'bg-rose-950/10 border-rose-500/40 hover:border-rose-500/60' : 'bg-[#0d1117] hover:bg-[#161b22] border-[#21262d]')"
+        title="Filtrer les cibles dont le disjoncteur est déclenché"
+      >
+        <span class="text-[10px] uppercase tracking-wider block" :class="stats.tripped > 0 ? 'text-rose-400 font-bold' : 'text-[#8b949e]'">
+          Disjoncteurs Déclenchés
+        </span>
+        <div class="flex items-center gap-1.5 mt-0.5">
+          <span class="w-2 h-2 rounded-full" :class="stats.tripped > 0 ? 'bg-rose-400 animate-pulse' : 'bg-[#30363d]'"></span>
+          <span class="text-lg font-bold tabular-nums" :class="stats.tripped > 0 ? 'text-rose-400' : 'text-[#8b949e]'">
+            {{ stats.tripped }}
           </span>
-          <span class="text-xs text-[#8b949e]">en trafic nominal</span>
+        </div>
+        <span class="text-[10px] block mt-0.5" :class="stats.tripped > 0 ? 'text-rose-300 font-medium' : 'text-[#8b949e]'">
+          {{ stats.tripped > 0 ? 'coupure active (cliquer)' : 'aucun incident' }}
+        </span>
+      </button>
+    </div>
+
+    <!-- Barre d'outils de Recherche & Filtres -->
+    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 space-y-3">
+      <!-- Ligne Principale : Recherche + Sélecteur d'État du Coupe-Circuit + Statut Actif -->
+      <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+        <!-- Champ de Recherche extensible -->
+        <div class="relative flex-1">
+          <UIcon name="i-heroicons-magnifying-glass" class="w-3.5 h-3.5 text-[#6e7681] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            v-model="searchQuery"
+            placeholder="Rechercher par nom de service ou URL cible..."
+            @keyup.enter="handleSearchSubmit"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-8 pr-8 py-1.5 text-xs font-mono text-[#f0f6fc] placeholder-[#6e7681] focus:border-emerald-500 focus:outline-none transition shadow-inner"
+          />
+          <button
+            v-if="searchQuery"
+            @click="clearSearch"
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-[#8b949e] hover:text-[#f0f6fc] p-0.5 rounded hover:bg-[#21262d] transition cursor-pointer"
+            title="Effacer la recherche"
+          >
+            <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <!-- Piste Segmentée du Coupe-Circuit -->
+        <div class="inline-flex flex-wrap items-center gap-1 bg-[#090b0e] p-1 rounded-lg border border-[#21262d] text-xs font-mono shrink-0 shadow-inner">
+          <div class="flex items-center gap-1.5 px-2 py-0.5 text-[#6e7681] text-[11px] font-medium uppercase tracking-wider select-none shrink-0 border-r border-[#21262d] mr-0.5 pr-2">
+            <UIcon name="i-heroicons-cpu-chip" class="w-3.5 h-3.5 text-emerald-400" />
+            <span class="font-semibold text-[#8b949e]">Disjoncteur</span>
+          </div>
+
+          <button
+            v-for="tab in circuitTabs"
+            :key="tab.value"
+            @click="selectCircuitFilter(tab.value)"
+            class="px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer flex items-center gap-1.5 shrink-0"
+            :class="filterCircuit === tab.value
+              ? 'bg-[#1c2128] text-[#f0f6fc] border border-[#30363d] shadow-xs font-semibold'
+              : 'text-[#8b949e] hover:text-[#f0f6fc] hover:bg-[#161b22]/70 border border-transparent'"
+          >
+            <span v-if="tab.dotClass" class="w-1.5 h-1.5 rounded-full" :class="tab.dotClass"></span>
+            <span>{{ tab.label }}</span>
+          </button>
+        </div>
+
+        <!-- Filtre Activité (Actif / En pause) -->
+        <div class="relative w-full md:w-36 shrink-0">
+          <select
+            v-model="filterActive"
+            @change="handleFilterActiveChange"
+            class="w-full bg-[#161b22] border border-[#30363d] rounded-md px-2.5 py-1.5 text-xs font-mono text-[#f0f6fc] focus:border-emerald-500 focus:outline-none cursor-pointer transition shadow-inner"
+          >
+            <option value="">Toutes les cibles</option>
+            <option value="true">Actives</option>
+            <option value="false">En pause</option>
+          </select>
         </div>
       </div>
 
-      <div class="p-3 bg-[#0d1117] rounded-lg border border-[#21262d] font-mono">
-        <span class="text-[10px] text-[#8b949e] uppercase tracking-wider block">Disjoncteurs Déclenchés</span>
-        <div class="flex items-center gap-1.5 mt-0.5">
-          <span class="w-2 h-2 rounded-full" :class="brokenCount > 0 ? 'bg-rose-400 animate-pulse' : 'bg-[#30363d]'"></span>
-          <span class="text-lg font-bold tabular-nums" :class="brokenCount > 0 ? 'text-rose-400' : 'text-[#8b949e]'">
-            {{ brokenCount }}
+      <!-- Bandeau Récapitulatif des Filtres Actifs -->
+      <div v-if="hasActiveFilters" class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#21262d] text-xs font-mono">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] text-amber-400 font-bold uppercase tracking-wider flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            Filtres actifs :
           </span>
-          <span class="text-xs text-[#8b949e]">{{ brokenCount > 0 ? 'coupure active' : 'aucun incident' }}</span>
+
+          <span
+            v-if="filterCircuit"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Disjoncteur :</span>
+            <span class="font-medium">{{ getCircuitTabLabel(filterCircuit) }}</span>
+            <button
+              @click="clearCircuitFilter"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Retirer ce filtre"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <span
+            v-if="filterActive"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Activité :</span>
+            <span class="font-medium">{{ filterActive === 'true' ? 'Actif' : 'En pause' }}</span>
+            <button
+              @click="clearActiveFilter"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Retirer ce filtre"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <span
+            v-if="searchQuery.trim()"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] text-[11px]"
+          >
+            <span class="text-[#8b949e]">Recherche :</span>
+            <span class="font-medium truncate max-w-[150px]">"{{ searchQuery.trim() }}"</span>
+            <button
+              @click="clearSearch"
+              class="text-[#8b949e] hover:text-rose-400 ml-0.5 transition cursor-pointer"
+              title="Effacer la recherche"
+            >
+              <UIcon name="i-heroicons-x-mark" class="w-3 h-3" />
+            </button>
+          </span>
+
+          <span class="text-[11px] text-[#8b949e]">
+            ({{ totalEndpoints }} résultat{{ totalEndpoints > 1 ? 's' : '' }})
+          </span>
         </div>
+
+        <button
+          @click="resetFilters"
+          class="px-2 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] text-[11px] flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <UIcon name="i-heroicons-arrow-path" class="w-3 h-3" />
+          <span>Réinitialiser les filtres</span>
+        </button>
       </div>
     </div>
 
@@ -107,13 +265,29 @@
           <UIcon name="i-heroicons-server-stack" class="w-6 h-6" />
         </div>
         <div>
-          <h3 class="text-sm font-semibold text-[#f0f6fc]">Aucune destination webhook déclarée</h3>
+          <h3 class="text-sm font-semibold text-[#f0f6fc]">
+            {{ hasActiveFilters ? 'Aucune destination ne correspond à vos filtres' : 'Aucune destination webhook déclarée' }}
+          </h3>
           <p class="text-xs text-[#8b949e] mt-1.5 leading-relaxed">
-            Pour commencer à relayer des webhooks fiables, ajoutez l'URL de votre serveur applicatif ou d'un récepteur de test (comme webhook.site).
+            <template v-if="hasActiveFilters">
+              Aucun endpoint ne correspond aux critères de recherche actuels. Essayez d'ajuster l'état du disjoncteur ou d'effacer la recherche.
+            </template>
+            <template v-else>
+              Pour commencer à relayer des webhooks fiables, ajoutez l'URL de votre serveur applicatif ou d'un récepteur de test (comme webhook.site).
+            </template>
           </p>
         </div>
         <div class="pt-2">
           <button
+            v-if="hasActiveFilters"
+            @click="resetFilters"
+            class="px-3.5 py-1.5 rounded-md bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] text-xs font-mono inline-flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
+            <span>Réinitialiser les filtres</span>
+          </button>
+          <button
+            v-else-if="canOperate"
             @click="openCreateModal"
             class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold inline-flex items-center gap-2 transition cursor-pointer"
           >
@@ -229,9 +403,9 @@
                   <button
                     v-if="canOperate"
                     @click="handleSendTestWebhook(ep)"
-                    :disabled="testingEndpointId === ep.id"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium text-[#f0f6fc] bg-[#21262d] hover:bg-[#30363d] hover:border-[#484f58] active:scale-95 border border-[#30363d] shadow-xs transition-all cursor-pointer disabled:opacity-50"
-                    title="Simuler et envoyer un webhook test (ping) vers cette cible"
+                    :disabled="testingEndpointId === ep.id || !ep.is_active"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium text-[#f0f6fc] bg-[#21262d] hover:bg-[#30363d] hover:border-[#484f58] active:scale-95 border border-[#30363d] shadow-xs transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    :title="!ep.is_active ? 'Destination en pause - réactivez-la pour envoyer un test' : 'Simuler et envoyer un webhook test (ping) vers cette cible'"
                   >
                     <UIcon v-if="testingEndpointId === ep.id" name="i-heroicons-arrow-path" class="w-3.5 h-3.5 animate-spin text-emerald-400" />
                     <UIcon v-else name="i-heroicons-paper-airplane" class="w-3.5 h-3.5 text-emerald-400" />
@@ -261,6 +435,31 @@
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Pagination Technique -->
+      <div class="p-3 border-t border-[#21262d] bg-[#090b0e] flex items-center justify-between text-xs font-mono text-[#8b949e]">
+        <div>
+          Total : <strong class="text-[#f0f6fc]">{{ totalEndpoints }}</strong> destination{{ totalEndpoints > 1 ? 's' : '' }}
+          <span v-if="hasActiveFilters" class="text-amber-400 text-[11px] ml-1">(filtrées)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            :disabled="offset === 0"
+            @click="offset = Math.max(0, offset - limit); fetchEndpoints()"
+            class="px-2.5 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+          >
+            Précédent
+          </button>
+          <span class="text-[11px] px-2 text-[#f0f6fc]">Page {{ Math.floor(offset / limit) + 1 }}</span>
+          <button
+            :disabled="offset + limit >= totalEndpoints"
+            @click="offset += limit; fetchEndpoints()"
+            class="px-2.5 py-1 rounded bg-[#161b22] text-[#8b949e] hover:text-[#f0f6fc] disabled:opacity-30 border border-[#21262d] cursor-pointer"
+          >
+            Suivant
+          </button>
+        </div>
       </div>
     </div>
 
@@ -631,8 +830,93 @@ const { canOperate } = useAuth();
 const toast = useToast();
 
 const endpoints = ref<any[]>([]);
+const totalEndpoints = ref(0);
 const loading = ref(false);
 const creating = ref(false);
+const limit = ref(20);
+const offset = ref(0);
+
+const searchQuery = ref('');
+const filterCircuit = ref('');
+const filterActive = ref('');
+
+const stats = ref({
+  total: 0,
+  active: 0,
+  closed: 0,
+  tripped: 0,
+});
+
+const circuitTabs = [
+  { label: 'Tous', value: '' },
+  { label: 'Sains', value: 'CLOSED', dotClass: 'bg-emerald-400' },
+  { label: 'Coupés (OPEN)', value: 'OPEN', dotClass: 'bg-rose-400 animate-pulse' },
+  { label: 'En test', value: 'HALF_OPEN', dotClass: 'bg-amber-400' },
+];
+
+const hasActiveFilters = computed(() => {
+  return !!(searchQuery.value.trim() || filterCircuit.value || filterActive.value);
+});
+
+const getCircuitTabLabel = (val: string) => {
+  const tab = circuitTabs.find((t) => t.value === val);
+  return tab ? tab.label : val;
+};
+
+const resetFilters = () => {
+  searchQuery.value = '';
+  filterCircuit.value = '';
+  filterActive.value = '';
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const toggleActiveFilter = (val: string) => {
+  filterActive.value = filterActive.value === val ? '' : val;
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const toggleCircuitFilter = (val: string) => {
+  filterCircuit.value = filterCircuit.value === val ? '' : val;
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const selectCircuitFilter = (val: string) => {
+  filterCircuit.value = val;
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const handleSearchSubmit = () => {
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const clearSearch = () => {
+  searchQuery.value = '';
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const handleFilterActiveChange = () => {
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const clearCircuitFilter = () => {
+  filterCircuit.value = '';
+  offset.value = 0;
+  fetchEndpoints();
+};
+
+const clearActiveFilter = () => {
+  filterActive.value = '';
+  offset.value = 0;
+  fetchEndpoints();
+};
+
 const showCreateModal = ref(false);
 const showDetailsModal = ref(false);
 const selectedEndpoint = ref<any>(null);
@@ -658,7 +942,7 @@ const form = reactive({
 const showSecret = ref(false);
 
 const brokenCount = computed(() => {
-  return endpoints.value.filter((e) => (e.circuit_state || 'CLOSED') === 'OPEN').length;
+  return stats.value.tripped;
 });
 
 const generateRandomSecret = () => {
@@ -716,8 +1000,17 @@ const copyText = async (text: string, msg: string) => {
 const fetchEndpoints = async () => {
   try {
     loading.value = true;
-    const res = await apiFetch<any>('/api/v1/endpoints');
+    let url = `/api/v1/endpoints?limit=${limit.value}&offset=${offset.value}`;
+    if (searchQuery.value.trim()) url += `&search=${encodeURIComponent(searchQuery.value.trim())}`;
+    if (filterCircuit.value) url += `&circuit_state=${filterCircuit.value}`;
+    if (filterActive.value) url += `&is_active=${filterActive.value}`;
+
+    const res = await apiFetch<any>(url);
     endpoints.value = res.endpoints;
+    totalEndpoints.value = res.total ?? res.endpoints.length;
+    if (res.stats) {
+      stats.value = res.stats;
+    }
     if (selectedEndpoint.value) {
       const updated = endpoints.value.find((e) => e.id === selectedEndpoint.value.id);
       if (updated) selectedEndpoint.value = { ...updated };
@@ -786,7 +1079,7 @@ const handleToggleActive = async (ep: any) => {
 
 const handleResetCircuit = async (endpointId: string) => {
   try {
-    await apiFetch(`/api/v1/circuit-breakers/${endpointId}/reset`, {
+    await apiFetch(`/api/v1/endpoints/${endpointId}/reset-circuit`, {
       method: 'POST',
     });
     toast.add({
@@ -799,6 +1092,7 @@ const handleResetCircuit = async (endpointId: string) => {
   } catch (err: any) {
     toast.add({
       title: 'Erreur lors du rétablissement',
+      description: err?.data?.error?.message || 'Action impossible.',
       color: 'red',
     });
   }
@@ -980,10 +1274,15 @@ function verifyEventOpsSignature(rawPayload, signatureHeader, secret = '${sec}')
     .update(rawPayload, 'utf8')
     .digest('hex');
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signatureHeader),
-    Buffer.from(expected)
-  );
+  const sigBuffer = Buffer.from(signatureHeader || '', 'utf8');
+  const expBuffer = Buffer.from(expected, 'utf8');
+
+  // timingSafeEqual exige des tampons de taille strictement identique
+  if (sigBuffer.length !== expBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(sigBuffer, expBuffer);
 }`;
   }
 });
