@@ -60,9 +60,9 @@ export function useAuth() {
       case 'OPERATOR':
         return 'Opérateur';
       case 'VIEWER':
-        return 'Observateur';
+        return 'Lecteur';
       default:
-        return user.value?.role || 'Opérateur';
+        return user.value?.role || 'Utilisateur';
     }
   });
 

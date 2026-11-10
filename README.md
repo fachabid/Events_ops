@@ -119,6 +119,13 @@ npm run dev
 
 *(Configurable via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your `.env` file)*.
 
+### Dashboard
+The console is a Nuxt 3 single-page app (`dashboard/`), compiled to static files and served by the engine itself.
+
+- **No external resource at runtime**: fonts (IBM Plex Sans, JetBrains Mono) and icons are bundled with the app.
+- **Design system**: see [`dashboard/DESIGN.md`](dashboard/DESIGN.md) (tokens, typography, components, accessibility rules).
+- **Login helper (development only)**: to get a "fill in" shortcut on the login page, copy `dashboard/.env.example` to `dashboard/.env` and set `NUXT_PUBLIC_DEMO_LOGIN_EMAIL` and `NUXT_PUBLIC_DEMO_LOGIN_PASSWORD`. These values are read **at build time** and must never be set for a production build (the Docker image does not define them, and `.dockerignore` keeps a local `dashboard/.env` out of the image).
+
 ---
 
 ## 🎧 Mock Webhook Receiver

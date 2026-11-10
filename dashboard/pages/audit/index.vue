@@ -1,441 +1,247 @@
 <template>
-  <div class="space-y-5">
-    <!-- En-tête -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#21262d]">
-      <div>
-        <div class="flex items-center gap-2.5">
-          <h1 class="text-base font-semibold text-[#f0f6fc] tracking-tight">
-            Registre & Piste d'Audit
-          </h1>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
-            REGISTRE IMMUABLE
-          </span>
-        </div>
-        <p class="text-xs text-[#8b949e] mt-1 font-sans">
-          Journalisation immuable et traçabilité de chaque action opérateur (connexions, rejeux manuels, modifications de destinations, clés et accès).
-        </p>
-      </div>
+  <div>
+    <PageHeader title="Journal d'audit" description="Les actions des utilisateurs, en lecture seule.">
+      <AppButton icon="i-heroicons-arrow-path" :loading="loading && !firstLoad" @click="fetchLogs()">Actualiser</AppButton>
+    </PageHeader>
 
-      <div class="flex items-center gap-2">
-        <button
-          @click="fetchLogs"
-          :disabled="loading"
-          class="text-xs font-mono px-3 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
-        >
-          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" />
-          <span>Actualiser</span>
-        </button>
+    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-3">
+      <div class="relative min-w-[14rem] max-w-md flex-1">
+        <UIcon name="i-heroicons-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+        <AppInput
+          v-model="searchInput"
+          aria-label="Rechercher dans le journal"
+          placeholder="Utilisateur, adresse IP, cible ou détail"
+          class="!pl-8"
+          @update:model-value="onSearchTyping"
+          @keydown.enter="applySearch"
+        />
       </div>
+      <AppSelect v-model="state.userId" aria-label="Utilisateur" class="!w-52" @update:model-value="applyFilters">
+        <option value="">Tous les utilisateurs</option>
+        <option v-for="u in usersList" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </AppSelect>
+      <AppSelect v-model="state.action" aria-label="Action" class="!w-60" @update:model-value="applyFilters">
+        <option value="">Toutes les actions</option>
+        <optgroup v-for="group in ACTION_GROUPS" :key="group.label" :label="group.label">
+          <option v-for="a in group.actions" :key="a" :value="a">{{ actionLabel(a) }}</option>
+        </optgroup>
+      </AppSelect>
+      <button v-if="hasFilters" type="button" class="text-ui text-accent hover:text-accent-hover hover:underline" @click="resetFilters">Réinitialiser</button>
     </div>
 
-    <!-- Cartes Métriques Interactives (Filtres Rapides 1-Clic) -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <!-- Total Logs -->
-      <button
-        type="button"
-        @click="resetFilters"
-        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
-        :class="!selectedAction && !selectedUserId && !searchQuery ? 'bg-[#161b22] border-emerald-500/50 ring-1 ring-emerald-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
+    <p class="mb-2 text-xs text-ink-muted" aria-live="polite">{{ loading && firstLoad ? 'Chargement…' : plural(total, 'entrée', 'entrées') }}</p>
+
+    <div class="rounded-ui border border-line">
+      <SkeletonRows v-if="firstLoad && loading" :rows="10" :widths="[8, 14, 30, 14, 10]" row-height="2.375rem" />
+
+      <ErrorState
+        v-else-if="loadError && logs.length === 0"
+        title="Impossible de charger le journal"
+        description="Le serveur n'a pas répondu. Vos filtres sont conservés."
+        :retrying="loading"
+        @retry="fetchLogs()"
+      />
+
+      <EmptyState
+        v-else-if="logs.length === 0"
+        :title="hasFilters ? 'Aucune entrée ne correspond' : 'Le journal est vide'"
+        :description="hasFilters ? 'Modifiez les filtres ou la recherche pour élargir les résultats.' : 'Les actions des utilisateurs apparaîtront ici dès la première opération.'"
       >
-        <div class="text-[10px] text-[#8b949e] uppercase tracking-wider font-sans font-medium flex items-center justify-between">
-          <span>Total Piste d'Audit</span>
-          <UIcon name="i-heroicons-document-text" class="w-4 h-4 text-[#8b949e]" />
-        </div>
-        <div class="text-xl font-bold text-[#f0f6fc] mt-1 tabular-nums">{{ stats.total }}</div>
-        <div class="text-[10px] text-[#6e7681] mt-0.5">Événements enregistrés</div>
-      </button>
+        <AppButton v-if="hasFilters" @click="resetFilters">Réinitialiser les filtres</AppButton>
+      </EmptyState>
 
-      <!-- Activité du Jour -->
-      <div class="p-3.5 rounded-lg border text-left font-mono bg-[#0d1117] border-[#21262d]">
-        <div class="text-[10px] text-emerald-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
-          <span>Aujourd'hui (UTC)</span>
-          <UIcon name="i-heroicons-bolt" class="w-4 h-4 text-emerald-400" />
-        </div>
-        <div class="text-xl font-bold text-emerald-400 mt-1 tabular-nums">{{ stats.today }}</div>
-        <div class="text-[10px] text-[#6e7681] mt-0.5">Actions exécutées ce jour</div>
-      </div>
-
-      <!-- Actions de Sécurité & Accès -->
-      <button
-        type="button"
-        @click="selectedAction = 'USER_LOGIN'; handleFilterChange()"
-        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
-        :class="selectedAction.startsWith('USER_') ? 'bg-[#161b22] border-sky-500/50 ring-1 ring-sky-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
-      >
-        <div class="text-[10px] text-sky-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
-          <span>Sécurité & Accès</span>
-          <UIcon name="i-heroicons-shield-check" class="w-4 h-4 text-sky-400" />
-        </div>
-        <div class="text-xl font-bold text-sky-400 mt-1 tabular-nums">{{ stats.auth_actions }}</div>
-        <div class="text-[10px] text-[#6e7681] mt-0.5">Connexions & rôles</div>
-      </button>
-
-      <!-- Résilience & Rejeux -->
-      <button
-        type="button"
-        @click="selectedAction = 'EVENT_REPLAYED'; handleFilterChange()"
-        class="p-3.5 rounded-lg border text-left transition-all cursor-pointer font-mono"
-        :class="selectedAction.includes('REPLAY') || selectedAction.includes('CIRCUIT') ? 'bg-[#161b22] border-amber-500/50 ring-1 ring-amber-500/30' : 'bg-[#0d1117] border-[#21262d] hover:border-[#30363d]'"
-      >
-        <div class="text-[10px] text-amber-400 uppercase tracking-wider font-sans font-medium flex items-center justify-between">
-          <span>Résilience & Rejeux</span>
-          <UIcon name="i-heroicons-arrow-path" class="w-4 h-4 text-amber-400" />
-        </div>
-        <div class="text-xl font-bold text-amber-400 mt-1 tabular-nums">{{ stats.resilience_actions }}</div>
-        <div class="text-[10px] text-[#6e7681] mt-0.5">Rejeux DLQ & disjoncteurs</div>
-      </button>
-    </div>
-
-    <!-- Barre de Recherche et Filtres Haute Densité -->
-    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg p-3 space-y-3 font-mono text-xs">
-      <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-        <!-- Recherche textuelle -->
-        <div class="relative flex-1">
-          <UIcon name="i-heroicons-magnifying-glass" class="w-4 h-4 text-[#8b949e] absolute left-3 top-2.5" />
-          <input
-            v-model="searchQuery"
-            @input="onSearchInput"
-            type="text"
-            placeholder="Rechercher par opérateur, email, IP, cible UUID ou détail JSON..."
-            class="w-full bg-[#161b22] border border-[#30363d] rounded-md pl-9 pr-8 py-1.5 text-xs text-[#f0f6fc] placeholder-[#6e7681] focus:outline-none focus:border-emerald-500 font-mono"
-          />
-          <button
-            v-if="searchQuery"
-            @click="searchQuery = ''; offset = 0; fetchLogs()"
-            class="absolute right-2.5 top-2.5 text-[#8b949e] hover:text-[#f0f6fc] cursor-pointer"
-          >
-            <UIcon name="i-heroicons-x-mark" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <!-- Filtre par Opérateur -->
-        <div class="flex items-center gap-1.5 shrink-0">
-          <label class="text-[10px] text-[#6e7681] uppercase tracking-wider">Opérateur :</label>
-          <select
-            v-model="selectedUserId"
-            class="bg-[#161b22] border border-[#30363d] rounded-md px-2.5 py-1.5 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none font-mono"
-            @change="handleFilterChange"
-          >
-            <option value="">Tous les opérateurs</option>
-            <option v-for="u in usersList" :key="u.id" :value="u.id">
-              {{ u.name }} ({{ u.role }})
-            </option>
-          </select>
-        </div>
-
-        <!-- Filtre par Action -->
-        <div class="flex items-center gap-1.5 shrink-0">
-          <label class="text-[10px] text-[#6e7681] uppercase tracking-wider">Action :</label>
-          <select
-            v-model="selectedAction"
-            class="bg-[#161b22] border border-[#30363d] rounded-md px-2.5 py-1.5 text-xs text-[#f0f6fc] focus:border-emerald-500 focus:outline-none font-mono"
-            @change="handleFilterChange"
-          >
-            <option value="">Toutes les actions</option>
-            <optgroup label="Rejeux & Résilience">
-              <option value="EVENT_REPLAYED">Rejeu d'événement unitaire</option>
-              <option value="DLQ_MASS_REPLAYED">Rejeu massif du Dead-Letter Queue</option>
-              <option value="CIRCUIT_BREAKER_RESET">Réinitialisation Circuit Breaker</option>
-            </optgroup>
-            <optgroup label="Gestion Utilisateurs & Sécurité">
-              <option value="USER_LOGIN">Connexion réussie</option>
-              <option value="USER_LOGOUT">Déconnexion</option>
-              <option value="USER_LOGIN_FAILED">Échec de connexion</option>
-              <option value="USER_CREATED">Création d'utilisateur</option>
-              <option value="USER_UPDATED">Modification d'utilisateur</option>
-              <option value="USER_STATUS_TOGGLED">Activation / Désactivation</option>
-              <option value="USER_PASSWORD_RESET">Réinitialisation de mot de passe</option>
-              <option value="USER_DELETED">Suppression d'utilisateur</option>
-            </optgroup>
-            <optgroup label="Endpoints & Schedules">
-              <option value="ENDPOINT_CREATED">Création d'un Endpoint</option>
-              <option value="ENDPOINT_UPDATED">Mise à jour d'un Endpoint</option>
-              <option value="ENDPOINT_DELETED">Suppression d'un Endpoint</option>
-              <option value="SCHEDULE_CREATED">Création de tâche Cron</option>
-              <option value="SCHEDULE_TRIGGERED">Déclenchement manuel de tâche Cron</option>
-              <option value="SCHEDULE_DELETED">Suppression de tâche Cron</option>
-            </optgroup>
-            <optgroup label="Clés d'API Machine">
-              <option value="API_KEY_CREATED">Génération de Clé d'API</option>
-              <option value="API_KEY_REVOKED">Révocation de Clé d'API</option>
-              <option value="API_KEY_REACTIVATED">Réactivation de Clé d'API</option>
-              <option value="API_KEY_DELETED">Suppression définitive de Clé d'API</option>
-            </optgroup>
-          </select>
-        </div>
-
-        <!-- Bouton de réinitialisation si filtre actif -->
-        <button
-          v-if="searchQuery || selectedUserId || selectedAction"
-          @click="resetFilters"
-          class="text-xs font-mono px-2.5 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] transition cursor-pointer shrink-0"
-        >
-          Réinitialiser
-        </button>
-      </div>
-    </div>
-
-    <!-- Tableau d'Audit Haute Densité -->
-    <div class="bg-[#0d1117] border border-[#21262d] rounded-lg overflow-hidden font-mono text-xs">
-      <div v-if="loading" class="p-12 text-center text-xs text-[#8b949e]">
-        <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-400" />
-        Interrogation de la piste d'audit immuable...
-      </div>
-      <div v-else-if="!logs || logs.length === 0" class="p-12 text-center text-xs text-[#8b949e]">
-        <UIcon name="i-heroicons-document-magnifying-glass" class="w-8 h-8 text-[#6e7681] mx-auto mb-2" />
-        <p class="text-[#f0f6fc] font-semibold">Aucune entrée d'audit trouvée</p>
-        <p class="text-[11px] text-[#6e7681] mt-1">
-          {{ searchQuery || selectedUserId || selectedAction ? 'Aucun résultat ne correspond aux filtres appliqués.' : 'Les actions des opérateurs apparaîtront ici de façon immuable.' }}
-        </p>
-        <button
-          v-if="searchQuery || selectedUserId || selectedAction"
-          @click="resetFilters"
-          class="mt-3 text-xs font-mono px-3 py-1 rounded bg-[#161b22] text-[#f0f6fc] border border-[#30363d] hover:bg-[#21262d] cursor-pointer inline-flex items-center gap-1.5"
-        >
-          <UIcon name="i-heroicons-arrow-path" class="w-3.5 h-3.5" />
-          <span>Effacer les filtres</span>
-        </button>
-      </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs font-mono">
+      <div v-else class="overflow-x-auto" :aria-busy="loading || undefined">
+        <table class="tbl tbl-tight min-w-[52rem] tabular-nums">
           <thead>
-            <tr class="border-b border-[#21262d] bg-[#090b0e] text-[10px] text-[#6e7681] uppercase tracking-wider">
-              <th class="py-2.5 px-3">Date & Heure (UTC)</th>
-              <th class="py-2.5 px-3">Opérateur</th>
-              <th class="py-2.5 px-3">Action</th>
-              <th class="py-2.5 px-3">Cible</th>
-              <th class="py-2.5 px-3">Origine Réseau</th>
-              <th class="py-2.5 px-3 text-right">Détails</th>
+            <tr>
+              <th class="w-24">Heure</th>
+              <th class="w-48">Utilisateur</th>
+              <th>Action</th>
+              <th class="w-44">Cible</th>
+              <th class="w-36 col-end">Adresse IP</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[#21262d]">
-            <tr
-              v-for="log in logs"
-              :key="log.id"
-              class="hover:bg-[#161b22]/60 transition cursor-pointer group"
-              @click="openDetails(log)"
-            >
-              <!-- Date -->
-              <td class="py-2.5 px-3 text-[#6e7681] text-[11px] whitespace-nowrap tabular-nums">
-                {{ formatDate(log.created_at) }}
-              </td>
-
-              <!-- Opérateur -->
-              <td class="py-2.5 px-3 whitespace-nowrap">
-                <div
-                  class="font-semibold text-[#f0f6fc] hover:text-emerald-400 transition"
-                  :title="log.user_id ? 'Filtrer sur cet opérateur' : ''"
-                  @click.stop="log.user_id ? filterByUser(log.user_id) : null"
-                >
-                  {{ log.user_name || 'Système / Anonyme' }}
-                </div>
-                <div class="text-[10px] text-[#6e7681]">{{ log.user_email || '-' }}</div>
-              </td>
-
-              <!-- Action -->
-              <td class="py-2.5 px-3 whitespace-nowrap">
-                <span
-                  class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold border"
-                  :class="getActionBadgeClass(log.action)"
-                >
-                  {{ formatActionLabel(log.action) }}
-                </span>
-              </td>
-
-              <!-- Cible -->
-              <td class="py-2.5 px-3 text-[#8b949e] whitespace-nowrap">
-                <span class="text-[#6e7681] uppercase text-[10px] mr-1">{{ log.target_type }}:</span>
-                <span class="text-[#f0f6fc]">{{ log.target_id ? log.target_id.slice(0, 8) + '...' : '-' }}</span>
-              </td>
-
-              <!-- IP -->
-              <td class="py-2.5 px-3 text-[#8b949e] text-[11px] tabular-nums whitespace-nowrap">
-                {{ log.ip_address || '127.0.0.1' }}
-              </td>
-
-              <!-- Détails -->
-              <td class="py-2.5 px-3 text-right whitespace-nowrap" @click.stop>
-                <button
-                  type="button"
-                  class="p-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] bg-[#161b22] hover:bg-[#21262d] border border-[#30363d]/60 hover:border-[#484f58] active:scale-95 shadow-xs transition-all cursor-pointer"
-                  title="Consulter le journal d'audit complet"
-                  @click="openDetails(log)"
-                >
-                  <UIcon name="i-heroicons-eye" class="w-3.5 h-3.5" />
-                </button>
-              </td>
+          <tbody v-for="day in days" :key="day.key">
+            <tr>
+              <th colspan="5" scope="colgroup" class="!border-b-line-strong !pb-1.5 !pt-4 text-xs font-medium text-ink-muted">{{ day.label }}</th>
             </tr>
+            <template v-for="log in day.logs" :key="log.id">
+              <tr :data-selected="openId === log.id">
+                <td class="whitespace-nowrap font-mono text-xs text-ink-muted"><TimeText :value="log.created_at" /></td>
+                <td class="max-w-[12rem] truncate">
+                  <button
+                    v-if="log.user_id"
+                    type="button"
+                    class="row-link truncate text-ink"
+                    :title="`Filtrer sur ${log.user_name || 'cet utilisateur'}`"
+                    @click="filterByUser(log.user_id)"
+                  >{{ log.user_name || 'Utilisateur supprimé' }}</button>
+                  <span v-else class="text-ink-faint">{{ log.user_email || 'Inconnu' }}</span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    class="row-link"
+                    :class="log.action === 'USER_LOGIN_FAILED' ? 'text-danger' : 'text-ink'"
+                    :aria-expanded="openId === log.id"
+                    :aria-controls="`log-detail-${log.id}`"
+                    @click="toggle(log.id)"
+                  >{{ actionLabel(log.action) }}</button>
+                  <span v-if="SENSITIVE_ACTIONS.has(log.action)" class="ml-2 inline-flex items-center gap-1.5 text-xs text-warn" title="Action sensible">
+                    <span class="h-1.5 w-1.5 rounded-full bg-warn" aria-hidden="true"></span>sensible
+                  </span>
+                </td>
+                <td class="whitespace-nowrap font-mono text-xs text-ink-muted">
+                  <template v-if="log.target_id">{{ log.target_type }} · {{ log.target_id.slice(0, 8) }}</template>
+                  <template v-else-if="log.target_type">{{ log.target_type }}</template>
+                  <span v-else class="text-ink-faint">–</span>
+                </td>
+                <td class="col-end whitespace-nowrap font-mono text-xs" :class="log.ip_address ? 'text-ink-muted' : 'text-ink-faint'">{{ log.ip_address || 'inconnue' }}</td>
+              </tr>
+              <tr v-if="openId === log.id" :id="`log-detail-${log.id}`">
+                <td colspan="5" class="!h-auto !border-b-line-strong !bg-surface !py-3">
+                  <div class="ml-24 grid gap-3 border-l-2 border-line-strong pl-4">
+                    <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-ui">
+                      <dt class="text-xs text-ink-faint">Action</dt>
+                      <dd><span class="text-ink">{{ actionLabel(log.action) }}</span> <span class="font-mono text-xs text-ink-faint">{{ log.action }}</span></dd>
+                      <dt class="text-xs text-ink-faint">Date</dt>
+                      <dd class="font-mono text-xs text-ink-muted">{{ formatFull(log.created_at) }}</dd>
+                      <dt class="text-xs text-ink-faint">Utilisateur</dt>
+                      <dd class="text-ink">{{ log.user_name || 'Inconnu' }} <span class="text-xs text-ink-muted">{{ log.user_email }}</span></dd>
+                      <template v-if="log.target_type">
+                        <dt class="text-xs text-ink-faint">Cible</dt>
+                        <dd class="flex flex-wrap items-center gap-1 font-mono text-xs text-ink-muted">
+                          <span class="break-all">{{ log.target_type }}<template v-if="log.target_id"> · {{ log.target_id }}</template></span>
+                          <CopyButton v-if="log.target_id" :text="log.target_id" label="Copier l'identifiant de la cible" icon-only variant="ghost" />
+                        </dd>
+                      </template>
+                      <dt class="text-xs text-ink-faint">Adresse IP</dt>
+                      <dd class="font-mono text-xs text-ink-muted">{{ log.ip_address || 'inconnue' }}</dd>
+                      <template v-if="log.user_agent">
+                        <dt class="text-xs text-ink-faint">Navigateur</dt>
+                        <dd class="break-words text-xs text-ink-muted">{{ log.user_agent }}</dd>
+                      </template>
+                    </dl>
+                    <CodeBlock v-if="hasDetails(log)" :code="JSON.stringify(log.details, null, 2)" label="Métadonnées" copy-label="Copier le JSON" max-height="16rem" class="max-w-xl" />
+                  </div>
+                </td>
+              </tr>
+            </template>
           </tbody>
         </table>
       </div>
 
-      <!-- Pagination Standardisée -->
-      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-3.5 py-3 border-t border-[#21262d] bg-[#090b0e] text-xs font-mono text-[#8b949e]">
-        <div class="flex items-center gap-2">
-          <span>Total : <strong class="text-[#f0f6fc]">{{ totalLogs }}</strong> entrée(s)</span>
-          <span class="text-[#30363d]">•</span>
-          <span>Page <strong class="text-[#f0f6fc]">{{ currentPage }}</strong> sur <strong class="text-[#f0f6fc]">{{ totalPages }}</strong></span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button
-            @click="prevPage"
-            :disabled="offset === 0 || loading"
-            class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex items-center gap-1"
-          >
-            <UIcon name="i-heroicons-chevron-left" class="w-3.5 h-3.5" />
-            <span>Précédent</span>
-          </button>
-          <button
-            @click="nextPage"
-            :disabled="offset + limit >= totalLogs || loading"
-            class="px-2.5 py-1 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex items-center gap-1"
-          >
-            <span>Suivant</span>
-            <UIcon name="i-heroicons-chevron-right" class="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+      <AppPagination :total="total" :page="page" :page-size="limit" :loading="loading" class="border-t border-line" @update:page="goToPage" />
     </div>
-
-    <!-- Modal Détails JSON d'Audit -->
-    <UModal v-model="showDetailsModal" :ui="{ width: 'max-w-3xl' }">
-      <div v-if="selectedLog" class="p-5 bg-[#0d1117] text-[#f0f6fc] border border-[#21262d] rounded-lg space-y-4 font-mono text-xs">
-        <div class="flex items-center justify-between border-b border-[#21262d] pb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span
-                class="px-2.5 py-0.5 rounded text-[10px] font-semibold border"
-                :class="getActionBadgeClass(selectedLog.action)"
-              >
-                {{ formatActionLabel(selectedLog.action) }}
-              </span>
-              <span class="text-[10px] text-[#6e7681]">({{ selectedLog.action }})</span>
-            </div>
-            <p class="text-xs text-[#8b949e] mt-1">
-              Par <strong class="text-[#f0f6fc]">{{ selectedLog.user_name || 'Système' }}</strong> le {{ formatDate(selectedLog.created_at) }}
-            </p>
-          </div>
-          <button @click="showDetailsModal = false" class="text-[#8b949e] hover:text-[#f0f6fc] p-1 cursor-pointer">
-            <UIcon name="i-heroicons-x-mark" class="w-4 h-4" />
-          </button>
-        </div>
-
-        <!-- Contexte Cible & Réseau -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#161b22] p-3 rounded-md border border-[#21262d]">
-          <div class="min-w-0">
-            <span class="text-[10px] uppercase tracking-wider text-[#6e7681] block">Cible de l'action :</span>
-            <span class="text-emerald-400 font-semibold truncate block mt-0.5">{{ selectedLog.target_type }}</span>
-            <span v-if="selectedLog.target_id" class="text-[#8b949e] block truncate mt-0.5 select-all" :title="selectedLog.target_id">
-              {{ selectedLog.target_id }}
-            </span>
-          </div>
-          <div class="min-w-0">
-            <span class="text-[10px] uppercase tracking-wider text-[#6e7681] block">Origine réseau :</span>
-            <span class="text-[#f0f6fc] block truncate mt-0.5 tabular-nums">{{ selectedLog.ip_address || '127.0.0.1' }}</span>
-            <span v-if="selectedLog.user_agent" class="text-[#6e7681] text-[10px] block truncate mt-0.5" :title="selectedLog.user_agent">
-              {{ selectedLog.user_agent }}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5 text-xs">
-            <span class="text-[10px] uppercase tracking-wider text-[#6e7681]">Métadonnées (Audit Payload) :</span>
-            <button
-              v-if="selectedLog.details && Object.keys(selectedLog.details).length > 0"
-              @click="copyJson(selectedLog.details)"
-              class="px-2 py-0.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#f0f6fc] border border-[#30363d] text-[10px] flex items-center gap-1 cursor-pointer"
-            >
-              <UIcon name="i-heroicons-clipboard-document" class="w-3 h-3 text-emerald-400" />
-              <span>Copier JSON</span>
-            </button>
-          </div>
-          <pre class="p-3.5 bg-[#090b0e] border border-[#21262d] rounded-md text-xs text-emerald-400 overflow-x-auto max-h-72 leading-relaxed font-mono">{{ JSON.stringify(selectedLog.details || {}, null, 2) }}</pre>
-        </div>
-
-        <div class="flex justify-end pt-3 border-t border-[#21262d]">
-          <button
-            @click="showDetailsModal = false"
-            class="px-3.5 py-1.5 rounded bg-[#161b22] hover:bg-[#21262d] text-[#8b949e] hover:text-[#f0f6fc] border border-[#30363d] cursor-pointer text-xs"
-          >
-            Fermer
-          </button>
-        </div>
-      </div>
-    </UModal>
   </div>
 </template>
 
 <script setup lang="ts">
-const route = useRoute();
-const router = useRouter();
 const { apiFetch } = useApi();
-const toast = useToast();
+const notify = useNotify();
 
-const logs = ref<any[]>([]);
-const totalLogs = ref(0);
-const usersList = ref<any[]>([]);
-const loading = ref(false);
-const limit = ref(25);
-const offset = ref(0);
+const limit = 25;
 
-const searchQuery = ref('');
-const selectedUserId = ref<string>((route.query.userId as string) || '');
-const selectedAction = ref<string>('');
-
-const stats = reactive({
-  total: 0,
-  today: 0,
-  auth_actions: 0,
-  resilience_actions: 0,
+// Filtres reflétés dans l'URL : /audit?userId=…&action=…&search=…&page=2
+const { state, write, reset } = useUrlState({ userId: '', action: '', search: '', page: '1' }, () => {
+  searchInput.value = state.search;
+  fetchLogs();
 });
 
-const showDetailsModal = ref(false);
-const selectedLog = ref<any>(null);
+const logs = ref<any[]>([]);
+const total = ref(0);
+const usersList = ref<any[]>([]);
+const loading = ref(true);
+const firstLoad = ref(true);
+const loadError = ref(false);
+const openId = ref('');
 
-const currentPage = computed(() => Math.floor(offset.value / limit.value) + 1);
-const totalPages = computed(() => Math.max(1, Math.ceil(totalLogs.value / limit.value)));
+const searchInput = ref(state.search);
+const page = computed(() => Math.max(1, parseInt(state.page, 10) || 1));
+const hasFilters = computed(() => !!(state.userId || state.action || state.search.trim()));
 
-const prevPage = () => {
-  if (offset.value > 0) {
-    offset.value = Math.max(0, offset.value - limit.value);
-    fetchLogs();
-  }
+const ACTION_LABELS: Record<string, string> = {
+  EVENT_REPLAYED: "Rejeu d'événement",
+  DLQ_MASS_REPLAYED: 'Rejeu de la file DLQ',
+  CIRCUIT_BREAKER_RESET: 'Circuit rétabli',
+  CIRCUIT_BREAKER_TRIPPED: 'Circuit ouvert (automatique)',
+  USER_LOGIN: 'Connexion',
+  USER_LOGOUT: 'Déconnexion',
+  USER_LOGIN_FAILED: 'Échec de connexion',
+  USER_CREATED: 'Utilisateur créé',
+  USER_UPDATED: 'Utilisateur modifié',
+  USER_STATUS_TOGGLED: 'Statut modifié',
+  USER_PASSWORD_RESET: 'Mot de passe réinitialisé',
+  USER_DELETED: 'Utilisateur supprimé',
+  ENDPOINT_CREATED: 'Destination créée',
+  ENDPOINT_UPDATED: 'Destination modifiée',
+  ENDPOINT_DELETED: 'Destination supprimée',
+  SCHEDULE_CREATED: 'Planification créée',
+  SCHEDULE_UPDATED: 'Planification modifiée',
+  SCHEDULE_TRIGGERED: 'Planification déclenchée à la main',
+  SCHEDULE_DELETED: 'Planification supprimée',
+  API_KEY_CREATED: "Clé d'API générée",
+  API_KEY_REVOKED: "Clé d'API révoquée",
+  API_KEY_REACTIVATED: "Clé d'API réactivée",
+  API_KEY_DELETED: "Clé d'API supprimée",
 };
 
-const nextPage = () => {
-  if (offset.value + limit.value < totalLogs.value) {
-    offset.value += limit.value;
-    fetchLogs();
-  }
-};
+const ACTION_GROUPS = [
+  { label: 'Rejeux et circuits', actions: ['EVENT_REPLAYED', 'DLQ_MASS_REPLAYED', 'CIRCUIT_BREAKER_RESET', 'CIRCUIT_BREAKER_TRIPPED'] },
+  {
+    label: 'Utilisateurs et sécurité',
+    actions: ['USER_LOGIN', 'USER_LOGOUT', 'USER_LOGIN_FAILED', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS_TOGGLED', 'USER_PASSWORD_RESET', 'USER_DELETED'],
+  },
+  {
+    label: 'Destinations et planifications',
+    actions: ['ENDPOINT_CREATED', 'ENDPOINT_UPDATED', 'ENDPOINT_DELETED', 'SCHEDULE_CREATED', 'SCHEDULE_UPDATED', 'SCHEDULE_TRIGGERED', 'SCHEDULE_DELETED'],
+  },
+  { label: "Clés d'API", actions: ['API_KEY_CREATED', 'API_KEY_REVOKED', 'API_KEY_REACTIVATED', 'API_KEY_DELETED'] },
+];
 
-let searchTimer: any = null;
-const onSearchInput = () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    offset.value = 0;
-    fetchLogs();
-  }, 250);
-};
+// Actions qui suppriment, révoquent ou touchent aux accès : signalées dans le journal
+const SENSITIVE_ACTIONS = new Set([
+  'USER_DELETED', 'USER_PASSWORD_RESET', 'ENDPOINT_DELETED', 'SCHEDULE_DELETED',
+  'API_KEY_REVOKED', 'API_KEY_DELETED', 'DLQ_MASS_REPLAYED',
+]);
 
-const copyJson = async (data: any) => {
-  try {
-    const text = JSON.stringify(data, null, 2);
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
+const actionLabel = (action: string) => ACTION_LABELS[action] || action;
+const hasDetails = (log: any) => log.details && typeof log.details === 'object' && Object.keys(log.details).length > 0;
+
+// Regroupement par jour (heure locale), dans l'ordre du journal (le plus récent d'abord)
+const days = computed(() => {
+  const groups: Array<{ key: string; label: string; logs: any[] }> = [];
+  for (const log of logs.value) {
+    const key = dayKey(log.created_at);
+    let group = groups[groups.length - 1];
+    if (!group || group.key !== key) {
+      group = { key, label: formatDayLabel(log.created_at), logs: [] };
+      groups.push(group);
     }
-    toast.add({ title: 'Métadonnées copiées !', color: 'emerald', timeout: 2000 });
-  } catch {
-    toast.add({ title: 'Échec de copie', color: 'red' });
+    group.logs.push(log);
+  }
+  return groups;
+});
+
+const fetchLogs = async () => {
+  try {
+    loading.value = true;
+    const params = new URLSearchParams({ limit: String(limit), offset: String((page.value - 1) * limit) });
+    if (state.search.trim()) params.set('search', state.search.trim());
+    if (state.userId) params.set('userId', state.userId);
+    if (state.action) params.set('action', state.action);
+    const res = await apiFetch<any>(`/api/v1/audit-logs?${params.toString()}`);
+    logs.value = res.logs || res.audit_logs || [];
+    total.value = res.total || 0;
+    loadError.value = false;
+    openId.value = '';
+  } catch (err) {
+    loadError.value = true;
+    console.error('Erreur chargement du journal :', err);
+    if (logs.value.length > 0) notify.fail('Actualisation impossible', err, 'Le journal affiché peut ne plus être à jour.');
+  } finally {
+    loading.value = false;
+    firstLoad.value = false;
   }
 };
 
@@ -444,139 +250,55 @@ const fetchUsersList = async () => {
     const res = await apiFetch<any>('/api/v1/users?all=true');
     usersList.value = res.users || [];
   } catch (err) {
-    console.error('Erreur chargement liste utilisateurs pour filtres :', err);
+    console.error('Erreur chargement des utilisateurs pour le filtre :', err);
   }
 };
 
-const fetchLogs = async () => {
-  try {
-    loading.value = true;
-    const params = new URLSearchParams({
-      limit: String(limit.value),
-      offset: String(offset.value),
-    });
-
-    if (searchQuery.value.trim()) {
-      params.append('search', searchQuery.value.trim());
-    }
-
-    if (selectedUserId.value) {
-      params.append('userId', selectedUserId.value);
-    }
-
-    if (selectedAction.value) {
-      params.append('action', selectedAction.value);
-    }
-
-    const res = await apiFetch<any>(`/api/v1/audit-logs?${params.toString()}`);
-    logs.value = res.logs || res.audit_logs || [];
-    totalLogs.value = res.total || 0;
-
-    if (res.stats) {
-      stats.total = res.stats.total ?? 0;
-      stats.today = res.stats.today ?? 0;
-      stats.auth_actions = res.stats.auth_actions ?? 0;
-      stats.resilience_actions = res.stats.resilience_actions ?? 0;
-    }
-  } catch (err) {
-    console.error('Erreur chargement logs :', err);
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleFilterChange = () => {
-  offset.value = 0;
-  router.replace({
-    query: {
-      ...route.query,
-      userId: selectedUserId.value || undefined,
-    },
-  });
+const applyFilters = () => {
+  state.page = '1';
+  write();
   fetchLogs();
+};
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+const onSearchTyping = () => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(applySearch, 400);
+};
+const applySearch = () => {
+  if (searchTimer) clearTimeout(searchTimer);
+  if (state.search === searchInput.value.trim()) return;
+  state.search = searchInput.value.trim();
+  applyFilters();
 };
 
 const filterByUser = (userId: string) => {
-  selectedUserId.value = userId;
-  handleFilterChange();
+  state.userId = userId;
+  applyFilters();
 };
 
 const resetFilters = () => {
-  selectedUserId.value = '';
-  selectedAction.value = '';
-  searchQuery.value = '';
-  offset.value = 0;
-  router.replace({ query: {} });
+  reset();
+  searchInput.value = '';
+  write();
   fetchLogs();
 };
 
-const openDetails = (log: any) => {
-  selectedLog.value = log;
-  showDetailsModal.value = true;
+const goToPage = (n: number) => {
+  state.page = String(n);
+  write();
+  fetchLogs();
 };
 
-const formatActionLabel = (action: string) => {
-  const map: Record<string, string> = {
-    EVENT_REPLAYED: "Rejeu d'événement",
-    DLQ_MASS_REPLAYED: 'Rejeu massif DLQ',
-    CIRCUIT_BREAKER_RESET: 'Réarmement disjoncteur',
-    USER_LOGIN: 'Connexion réussie',
-    USER_LOGOUT: 'Déconnexion',
-    USER_LOGIN_FAILED: 'Échec de connexion',
-    USER_CREATED: "Création d'utilisateur",
-    USER_UPDATED: 'Modification profil',
-    USER_STATUS_TOGGLED: 'Statut modifié',
-    USER_PASSWORD_RESET: 'Réinitialisation mot de passe',
-    USER_DELETED: 'Suppression utilisateur',
-    ENDPOINT_CREATED: 'Création destination',
-    ENDPOINT_UPDATED: 'Mise à jour destination',
-    ENDPOINT_DELETED: 'Suppression destination',
-    SCHEDULE_CREATED: 'Création tâche Cron',
-    SCHEDULE_TRIGGERED: 'Déclenchement manuel Cron',
-    SCHEDULE_DELETED: 'Suppression tâche Cron',
-    API_KEY_CREATED: 'Génération clé API',
-    API_KEY_REVOKED: 'Révocation clé API',
-    API_KEY_REACTIVATED: 'Réactivation clé API',
-    API_KEY_DELETED: 'Suppression définitive clé',
-  };
-  return map[action] || action;
+const toggle = (id: string) => {
+  openId.value = openId.value === id ? '' : id;
 };
-
-const getActionBadgeClass = (action: string) => {
-  if (action.includes('REPLAY')) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
-  if (action.includes('RESET') || action.includes('PASSWORD')) return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-  if (action.includes('DELETE') || action.includes('REVOKE') || action.includes('FAILED')) return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
-  if (action.includes('LOGIN')) return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
-  if (action.includes('USER_CREATED') || action.includes('USER_STATUS')) return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
-  return 'bg-zinc-800 text-zinc-300 border-zinc-700';
-};
-
-const formatDate = (isoStr: string) => {
-  if (!isoStr) return '-';
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return '-';
-  return d.toLocaleString('fr-FR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-};
-
-watch(
-  () => route.query.userId,
-  (newUserId) => {
-    if (newUserId !== undefined && newUserId !== selectedUserId.value) {
-      selectedUserId.value = (newUserId as string) || '';
-      offset.value = 0;
-      fetchLogs();
-    }
-  }
-);
 
 onMounted(async () => {
-  await fetchUsersList();
-  await fetchLogs();
+  await Promise.all([fetchUsersList(), fetchLogs()]);
+});
+
+onUnmounted(() => {
+  if (searchTimer) clearTimeout(searchTimer);
 });
 </script>

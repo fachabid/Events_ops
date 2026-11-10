@@ -1,9 +1,10 @@
 export default defineAppConfig({
   ui: {
-    primary: 'emerald',
+    primary: 'steel',
     gray: 'zinc',
     notifications: {
-      position: 'top-right',
+      // En bas à droite : en haut, les notifications recouvriraient les boutons d'action des écrans
+      position: 'bottom-0 end-0',
     },
   },
 });

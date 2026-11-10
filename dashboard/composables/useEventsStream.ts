@@ -31,7 +31,7 @@ export interface LiveCircuitEvent {
 export function useEventsStream() {
   const liveAttempts = useState<LiveAttempt[]>('sse_live_attempts', () => []);
   const isConnected = useState<boolean>('sse_connected', () => false);
-  const toast = useToast();
+  const notify = useNotify();
   let eventSource: EventSource | null = null;
   let reconnectTimeout: any = null;
 
@@ -60,13 +60,10 @@ export function useEventsStream() {
       eventSource.addEventListener('dlq', (e: MessageEvent) => {
         try {
           const dlq: LiveDlqEvent = JSON.parse(e.data);
-          toast.add({
-            title: 'Alerte Dead Letter Queue (DLQ)',
-            description: `L'événement ${dlq.eventType} (${dlq.eventId.slice(0, 8)}...) a épuisé ses tentatives vers ${dlq.endpointName}.`,
-            color: 'red',
-            icon: 'i-heroicons-exclamation-triangle',
-            timeout: 8000,
-          });
+          notify.error(
+            'Échec définitif (DLQ)',
+            `${dlq.eventType} (${dlq.eventId.slice(0, 8)}) a épuisé ses tentatives vers ${dlq.endpointName}.`,
+          );
         } catch (err) {
           console.error('[SSE] Erreur parsing dlq :', err);
         }
@@ -75,13 +72,11 @@ export function useEventsStream() {
       eventSource.addEventListener('circuit', (e: MessageEvent) => {
         try {
           const circuit: LiveCircuitEvent = JSON.parse(e.data);
-          toast.add({
-            title: 'Coupe-Circuit Déclenché (OPEN)',
-            description: `Destination "${circuit.endpointName}" en pause suite à ${circuit.consecutiveFailures} échecs consécutifs.`,
-            color: 'orange',
-            icon: 'i-heroicons-bolt-slash',
-            timeout: 10000,
-          });
+          notify.warning(
+            'Circuit ouvert',
+            `${circuit.endpointName} ne reçoit plus d'envois après ${circuit.consecutiveFailures} échecs consécutifs.`,
+            { timeout: 10000 },
+          );
         } catch (err) {
           console.error('[SSE] Erreur parsing circuit :', err);
         }
@@ -89,13 +84,7 @@ export function useEventsStream() {
 
       eventSource.addEventListener('circuit_reset', (e: MessageEvent) => {
         try {
-          toast.add({
-            title: 'Coupe-Circuit Rétabli',
-            description: `Le coupe-circuit a été réinitialisé en position CLOSED.`,
-            color: 'emerald',
-            icon: 'i-heroicons-check-circle',
-            timeout: 5000,
-          });
+          notify.success('Circuit rétabli', 'Les envois reprennent vers cette destination.');
         } catch (err) {
           console.error('[SSE] Erreur parsing circuit_reset :', err);
         }

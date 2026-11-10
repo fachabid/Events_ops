@@ -1,0 +1,16 @@
+# Fichiers d'environnement et secrets : jamais copiés dans une image.
+# Important pour le dashboard, dont les variables NUXT_PUBLIC_* sont figées dans le
+# JavaScript au moment de la compilation (un dashboard/.env local se retrouverait
+# dans l'image de production).
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dépendances et sorties de compilation : reconstruites dans l'image
+**/node_modules
+**/.nuxt
+**/.output
+dashboard/dist
+server/dist
+
+.git

@@ -5,108 +5,245 @@
 :root {
   font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
+
+  /*
+   * Jetons de l'identité visuelle (surfaces étagées, accent azur).
+   * Valeurs en canaux RVB : rgb(var(--canvas)) ou, via Tailwind, bg-canvas / bg-canvas/50.
+   * Ils sont exposés à Tailwind dans tailwind.config.ts.
+   */
+  --canvas: 14 14 12;          /* #0e0e0c  fond de page */
+  --surface: 29 29 26;         /* #1d1d1a  panneaux, barre latérale, modales */
+  --raised: 45 45 40;          /* #2d2d28  survol, sélection */
+  --line: 58 58 53;            /* #3a3a35  filets */
+  --line-strong: 85 85 78;     /* #55554e  séparations marquées */
+  --field: 110 109 100;        /* #6e6d64  contour des champs (3,3:1 sur surface) */
+  --text: 236 235 230;         /* #ecebe6 */
+  --text-muted: 168 166 156;   /* #a8a69c */
+  --text-faint: 157 154 144;   /* #9d9a90 */
+  --accent: 77 155 255;        /* #4d9bff  azur : action principale, focus, élément actif */
+  --accent-hover: 107 176 255; /* #6bb0ff */
+  --accent-ink: 10 18 32;      /* #0a1220  texte sur accent */
+  --ok: 111 191 139;           /* #6fbf8b  réussi, sain */
+  --warn: 217 162 74;          /* #d9a24a  en attente, dégradé */
+  --danger: 229 114 106;       /* #e5726a  échec, intervention requise */
+  --danger-ink: 26 13 12;      /* #1a0d0c  texte sur fond danger */
+
+  --radius: 3px;               /* rayon unique de l'interface */
+}
+
+html {
+  background-color: rgb(var(--canvas));
 }
 
 body {
-  background-color: #08090d;
-  color: #f0f6fc;
+  background-color: rgb(var(--canvas));
+  color: rgb(var(--text));
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Typographie technique & Tabular Numbers pour alignement parfait */
-code, pre, .font-mono, [data-mono] {
+::selection {
+  background-color: rgb(var(--accent) / 0.3);
+  color: rgb(var(--text));
+}
+
+/* Données techniques : chiffres tabulaires, zéro barré, pas de ligatures ("->", "==", "!=") */
+code, pre, kbd, .font-mono, [data-mono] {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-feature-settings: 'tnum' 1, 'zero' 1;
   font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
 }
 
-/* Tokens de Surfaces Étagées Obsidian/Zinc */
-.bg-canvas {
-  background-color: #08090d;
+/* Focus clavier : toujours visible, jamais supprimé sans équivalent */
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
 }
 
-.bg-surface {
-  background-color: #0d1117;
+/* Les champs montrent leur focus par leur bordure (voir .field-control) */
+.field-control:focus-visible {
+  outline: none;
 }
 
-.bg-surface-elevated {
-  background-color: #161b22;
+/* Barres de défilement fines */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line-strong)) transparent;
 }
 
-.bg-surface-hover {
-  background-color: #1f242c;
-}
-
-.border-subtle {
-  border-color: #21262d;
-}
-
-.border-strong {
-  border-color: #30363d;
-}
-
-/* Typographie & Niveaux de contraste WCAG AAA */
-.text-primary {
-  color: #f0f6fc;
-}
-
-.text-secondary {
-  color: #8b949e;
-}
-
-.text-tertiary {
-  color: #6e7681;
-}
-
-/* Micro-indicateurs télémétriques */
-.pulse-indicator {
-  position: relative;
-  display: inline-flex;
-}
-
-.pulse-indicator::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 9999px;
-  background-color: inherit;
-  opacity: 0.4;
-  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-}
-
-@keyframes pulse-ring {
-  0% { transform: scale(0.95); opacity: 0.5; }
-  50% { transform: scale(1.6); opacity: 0; }
-  100% { transform: scale(0.95); opacity: 0; }
-}
-
-/* Scrollbars d'ingénierie ultra-fines (4px) */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #08090d;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #21262d;
-  border-radius: 2px;
+  background: rgb(var(--line-strong));
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #30363d;
+  background: rgb(var(--field));
 }
 
-/* Stylisation nette pour les tableaux de données haute densité */
-.data-table-cell {
-  padding-top: 0.625rem;
-  padding-bottom: 0.625rem;
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
-  font-size: 0.75rem;
-  border-bottom: 1px solid #21262d;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Champs de formulaire : contour 3:1, focus par bordure d'accent */
+  .field-control {
+    width: 100%;
+    height: 2rem;
+    padding: 0 0.625rem;
+    border: 1px solid rgb(var(--field));
+    border-radius: var(--radius);
+    background-color: rgb(var(--surface));
+    color: rgb(var(--text));
+    font-size: 0.8125rem;
+    transition: border-color 0.12s;
+  }
+
+  .field-control::placeholder {
+    color: rgb(var(--text-faint));
+  }
+
+  .field-control:hover:not(:disabled) {
+    border-color: rgb(var(--text-faint));
+  }
+
+  .field-control:focus {
+    border-color: rgb(var(--accent));
+    box-shadow: 0 0 0 1px rgb(var(--accent));
+  }
+
+  .field-control[aria-invalid='true'] {
+    border-color: rgb(var(--danger));
+    box-shadow: 0 0 0 1px rgb(var(--danger));
+  }
+
+  .field-control:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  textarea.field-control {
+    height: auto;
+    padding: 0.5rem 0.625rem;
+    line-height: 1.6;
+  }
+
+  select.field-control {
+    appearance: none;
+    padding-right: 1.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a8a69c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.875rem;
+  }
+
+  /*
+   * Tableau de données : fondation commune (en-têtes discrets, filets, survol léger).
+   * Chaque écran compose ses lignes à sa façon (journal, liste, planning, accès).
+   */
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  /* Chaque cellule sert de repère aux éléments positionnés qu'elle contient (texte .sr-only) : sans cela ils échappent
+     au conteneur qui défile et élargissent toute la page sur mobile. */
+  .tbl th,
+  .tbl td {
+    position: relative;
+  }
+
+  .tbl th {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid rgb(var(--line-strong));
+    color: rgb(var(--text-muted));
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .tbl td {
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid rgb(var(--line));
+    vertical-align: middle;
+  }
+
+  .tbl-roomy td {
+    height: 3.375rem;
+  }
+
+  .tbl-tight td {
+    height: 2.125rem;
+  }
+
+  .tbl tbody tr:hover td {
+    background-color: rgb(var(--raised) / 0.6);
+  }
+
+  .tbl tbody tr[data-selected='true'] td {
+    background-color: rgb(var(--raised));
+  }
+
+  /* Ligne qui demande une intervention : filet rouge à gauche (l'état l'emporte sur la sélection) */
+  .tbl tbody tr.row-alert td:first-child {
+    box-shadow: inset 2px 0 0 rgb(var(--danger));
+  }
+
+  .tbl .col-end {
+    text-align: right;
+  }
+
+  /* Actions de ligne : visibles au survol et au focus sur les appareils à souris, toujours sur écran tactile */
+  @media (hover: hover) {
+    .row-action {
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    tr:hover .row-action,
+    tr:focus-within .row-action,
+    .row:hover .row-action,
+    .row:focus-within .row-action,
+    .row[data-selected='true'] .row-action,
+    tr[data-selected='true'] .row-action {
+      opacity: 1;
+    }
+  }
+
+  /* Bouton qui ressemble à du texte : sert de point d'entrée clavier d'une ligne cliquable */
+  .row-link {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .row-link:hover {
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--text-faint));
+    text-underline-offset: 3px;
+  }
 }

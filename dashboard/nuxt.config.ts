@@ -8,6 +8,7 @@ export default defineNuxtConfig({
   ],
 
   css: [
+    '~/assets/css/fonts.css',
     '~/assets/css/main.css',
   ],
 
@@ -18,7 +19,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'EventOps — Webhook Reliability Console',
+      htmlAttrs: { lang: 'fr' },
+      title: 'EventOps',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -26,13 +28,50 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap' },
+        // Polices locales (voir assets/css/fonts.css) : préchargement des graisses les plus utilisées
+        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/ibm-plex-sans-latin-400-normal.woff2', crossorigin: 'anonymous' },
+        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/ibm-plex-sans-latin-500-normal.woff2', crossorigin: 'anonymous' },
+        { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/jetbrains-mono-latin-400-normal.woff2', crossorigin: 'anonymous' },
       ],
     },
   },
 
   ui: {
     global: true,
+  },
+
+  // Icônes embarquées dans l'application : aucune requête vers api.iconify.design à l'exécution.
+  // `scan` repère les icônes écrites dans les fichiers .vue ; `icons` ajoute celles que Nuxt UI utilise en
+  // interne et celles qui ne sont écrites que dans des composables (notifications).
+  icon: {
+    provider: 'none',
+    fallbackToApi: false,
+    clientBundle: {
+      scan: true,
+      icons: [
+        // composables (useNotify)
+        'heroicons:check-circle',
+        'heroicons:exclamation-circle',
+        'heroicons:exclamation-triangle',
+        'heroicons:information-circle',
+        // Nuxt UI
+        'heroicons:arrow-path-20-solid',
+        'heroicons:arrows-up-down-20-solid',
+        'heroicons:bars-arrow-down-20-solid',
+        'heroicons:bars-arrow-up-20-solid',
+        'heroicons:check-20-solid',
+        'heroicons:chevron-double-left-20-solid',
+        'heroicons:chevron-double-right-20-solid',
+        'heroicons:chevron-down',
+        'heroicons:chevron-down-20-solid',
+        'heroicons:chevron-left-20-solid',
+        'heroicons:chevron-right-20-solid',
+        'heroicons:circle-stack-20-solid',
+        'heroicons:magnifying-glass-20-solid',
+        'heroicons:minus-20-solid',
+        'heroicons:x-mark-20-solid',
+      ],
+    },
   },
 
   nitro: {
@@ -44,6 +83,13 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: '', // Chemin relatif par défaut (même origine en production)
+      // Identifiants de démonstration affichés sur la page de connexion.
+      // Vides par défaut : ils ne sont renseignés qu'en développement, via dashboard/.env
+      // (NUXT_PUBLIC_DEMO_LOGIN_EMAIL / NUXT_PUBLIC_DEMO_LOGIN_PASSWORD). Valeurs lues à la compilation.
+      demoLogin: {
+        email: '',
+        password: '',
+      },
     },
   },
 });
