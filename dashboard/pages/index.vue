@@ -18,7 +18,7 @@
     <section
       v-if="stats && needsAttention"
       aria-labelledby="incident-title"
-      class="mb-8 grid items-center gap-x-8 gap-y-4 rounded-ui border border-danger/45 bg-surface px-6 py-5 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+      class="mb-8 grid items-center gap-x-8 gap-y-4 rounded-ui border border-danger/65 bg-surface px-6 py-5 md:grid-cols-[auto_minmax(0,1fr)_auto]"
     >
       <p class="text-6xl font-medium leading-none tracking-tight tabular-nums text-danger" aria-hidden="true">{{ incidentCount }}</p>
       <div class="min-w-0">

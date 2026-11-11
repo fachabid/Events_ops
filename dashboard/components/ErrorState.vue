@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex flex-wrap items-center justify-between gap-3 rounded-ui border border-danger/45 bg-danger/5 px-3 py-2.5"
+    class="flex flex-wrap items-center justify-between gap-3 rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-2.5"
     role="alert"
   >
     <div class="min-w-0">

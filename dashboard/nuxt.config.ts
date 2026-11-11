@@ -54,6 +54,8 @@ export default defineNuxtConfig({
         'heroicons:exclamation-circle',
         'heroicons:exclamation-triangle',
         'heroicons:information-circle',
+        // navigation (useNav) et pied de barre
+        'heroicons:squares-2x2','heroicons:bolt','heroicons:paper-airplane','heroicons:clock','heroicons:key','heroicons:users','heroicons:clipboard-document-list','heroicons:arrow-right-start-on-rectangle',
         // Nuxt UI
         'heroicons:arrow-path-20-solid',
         'heroicons:arrows-up-down-20-solid',

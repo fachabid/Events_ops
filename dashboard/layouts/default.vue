@@ -8,24 +8,22 @@
     </a>
 
     <!-- Grand écran : barre latérale fixe -->
-    <aside class="hidden w-52 shrink-0 border-r border-line lg:block">
+    <aside class="hidden w-56 shrink-0 border-r border-line lg:block">
       <AppNav />
     </aside>
 
     <!-- Petit écran : barre supérieure et tiroir de navigation -->
     <header class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 lg:hidden">
       <AppButton variant="ghost" icon-only icon="i-heroicons-bars-3" aria-label="Ouvrir le menu" @click="drawerOpen = true" />
-      <NuxtLink to="/" class="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-semibold text-ink"><AppMark :size="34" />EventOps</NuxtLink>
+      <NuxtLink to="/" class="shrink-0" aria-label="EventOps, accueil"><AppMark :size="34" /></NuxtLink>
+      <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ currentLabel }}</p>
       <StatusDot :tone="isConnected ? 'ok' : 'warn'" :label="isConnected ? undefined : 'Reconnexion…'" />
     </header>
 
     <USlideover v-model="drawerOpen" side="left" :ui="drawerUi">
       <div class="flex h-dvh flex-col bg-surface">
         <h2 id="nav-drawer-title" class="sr-only">Menu de navigation</h2>
-        <div class="flex shrink-0 justify-end px-3 pt-3">
-          <AppButton variant="ghost" icon-only icon="i-heroicons-x-mark" aria-label="Fermer le menu" @click="drawerOpen = false" />
-        </div>
-        <AppNav class="!h-auto min-h-0 flex-1" @navigate="drawerOpen = false" />
+        <AppNav closable class="!h-auto min-h-0 flex-1" @navigate="drawerOpen = false" />
       </div>
     </USlideover>
 

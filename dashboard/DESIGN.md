@@ -31,7 +31,7 @@ Définis dans `assets/css/main.css` (canaux RVB, pour `bg-canvas/50`) et exposé
 | Accent | `--accent` | `#4d9bff` | `bg-accent`, `text-accent` |
 | Réussi, sain | `--ok` | `#6fbf8b` | `text-ok`, `bg-ok` |
 | En attente, à surveiller | `--warn` | `#d9a24a` | `text-warn`, `bg-warn` |
-| Échec | `--danger` | `#e5726a` | `text-danger`, `bg-danger` |
+| Échec | `--danger` | `#ee6c63` | `text-danger`, `bg-danger` |
 
 Rayon unique : `--radius` = 3 px (`rounded-ui`). Mode sombre uniquement.
 

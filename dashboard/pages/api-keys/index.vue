@@ -151,7 +151,7 @@
       size="md"
     >
       <form v-if="!createdRawKey" id="key-form" class="grid gap-4" novalidate @submit.prevent="handleCreateKey">
-        <div v-if="createError" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-1.5" role="alert">
+        <div v-if="createError" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-1.5" role="alert">
           <p class="text-ui font-medium text-ink">La clé n'a pas pu être générée</p>
           <p class="text-xs text-ink-muted">{{ createError }}</p>
         </div>

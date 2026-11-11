@@ -183,7 +183,7 @@
     <!-- Nouvelle destination -->
     <AppModal v-model="showCreateModal" title="Nouvelle destination" :prevent-close="creating">
       <form id="endpoint-form" class="grid gap-4" novalidate @submit.prevent="handleCreateEndpoint">
-        <div v-if="createError" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-1.5" role="alert">
+        <div v-if="createError" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-1.5" role="alert">
           <p class="text-ui font-medium text-ink">La destination n'a pas pu être créée</p>
           <p class="text-xs text-ink-muted">{{ createError }}</p>
         </div>

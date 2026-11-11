@@ -2,6 +2,8 @@
 export interface NavItem {
   label: string;
   path: string;
+  /** Icône Heroicons (à déclarer aussi dans nuxt.config.ts : elle n'est pas écrite dans un .vue) */
+  icon: string;
 }
 
 export interface NavGroup {
@@ -13,22 +15,19 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Exploitation',
     items: [
-      { label: "Vue d'ensemble", path: '/' },
-      { label: 'Événements', path: '/events' },
-      { label: 'Destinations', path: '/endpoints' },
-      { label: 'Planifications', path: '/schedules' },
+      { label: "Vue d'ensemble", path: '/', icon: 'i-heroicons-squares-2x2' },
+      { label: 'Événements', path: '/events', icon: 'i-heroicons-bolt' },
+      { label: 'Destinations', path: '/endpoints', icon: 'i-heroicons-paper-airplane' },
+      { label: 'Planifications', path: '/schedules', icon: 'i-heroicons-clock' },
     ],
   },
   {
-    label: 'Accès',
+    label: 'Administration',
     items: [
-      { label: "Clés d'API", path: '/api-keys' },
-      { label: 'Utilisateurs', path: '/users' },
+      { label: "Clés d'API", path: '/api-keys', icon: 'i-heroicons-key' },
+      { label: 'Utilisateurs', path: '/users', icon: 'i-heroicons-users' },
+      { label: "Journal d'audit", path: '/audit', icon: 'i-heroicons-clipboard-document-list' },
     ],
-  },
-  {
-    label: 'Sécurité',
-    items: [{ label: "Journal d'audit", path: '/audit' }],
   },
 ];
 

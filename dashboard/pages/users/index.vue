@@ -127,7 +127,7 @@
     <!-- Ajouter un utilisateur -->
     <AppModal v-model="showCreateModal" title="Ajouter un utilisateur" :prevent-close="creating">
       <form id="user-create-form" class="grid gap-4" novalidate @submit.prevent="handleCreateUser">
-        <div v-if="createError" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-1.5" role="alert">
+        <div v-if="createError" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-1.5" role="alert">
           <p class="text-ui font-medium text-ink">Le compte n'a pas pu être créé</p>
           <p class="text-xs text-ink-muted">{{ createError }}</p>
         </div>
@@ -160,7 +160,7 @@
     <!-- Modifier -->
     <AppModal v-model="showEditModal" title="Modifier l'utilisateur" :prevent-close="updating">
       <form v-if="editingUser" id="user-edit-form" class="grid gap-4" novalidate @submit.prevent="handleUpdateUser">
-        <div v-if="editError" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-1.5" role="alert">
+        <div v-if="editError" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-1.5" role="alert">
           <p class="text-ui font-medium text-ink">Les modifications n'ont pas pu être enregistrées</p>
           <p class="text-xs text-ink-muted">{{ editError }}</p>
         </div>
@@ -190,7 +190,7 @@
     <AppModal v-model="showResetPasswordModal" title="Réinitialiser le mot de passe" :prevent-close="resettingPassword" size="sm">
       <form v-if="resetPasswordUser" id="user-password-form" class="grid gap-4" novalidate @submit.prevent="handleResetPassword">
         <p class="text-ui text-ink-muted">Vous définissez un nouveau mot de passe pour <span class="text-ink">{{ resetPasswordUser.name }}</span> ({{ resetPasswordUser.email }}).</p>
-        <div v-if="resetError" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-1.5" role="alert">
+        <div v-if="resetError" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-1.5" role="alert">
           <p class="text-ui font-medium text-ink">Le mot de passe n'a pas pu être modifié</p>
           <p class="text-xs text-ink-muted">{{ resetError }}</p>
         </div>

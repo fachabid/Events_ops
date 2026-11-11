@@ -49,7 +49,7 @@
         </div>
       </AppField>
 
-      <div v-if="errorMessage" id="login-error" class="rounded-ui border border-danger/45 bg-danger/5 px-3 py-2" role="alert">
+      <div v-if="errorMessage" id="login-error" class="rounded-ui border border-danger/65 bg-danger/[0.09] px-3 py-2" role="alert">
         <p class="text-ui font-medium text-ink">{{ email && password ? 'Connexion impossible' : 'Champs manquants' }}</p>
         <p class="text-xs text-ink-muted">{{ errorMessage }}</p>
       </div>

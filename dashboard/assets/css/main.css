@@ -25,7 +25,7 @@
   --accent-ink: 10 18 32;      /* #0a1220  texte sur accent */
   --ok: 111 191 139;           /* #6fbf8b  réussi, sain */
   --warn: 217 162 74;          /* #d9a24a  en attente, dégradé */
-  --danger: 229 114 106;       /* #e5726a  échec, intervention requise */
+  --danger: 238 108 99;        /* #ee6c63  échec, intervention requise (5,6:1 sur surface, 4,6:1 sur raised) */
   --danger-ink: 26 13 12;      /* #1a0d0c  texte sur fond danger */
 
   --radius: 3px;               /* rayon unique de l'interface */
@@ -203,9 +203,13 @@ code, pre, kbd, .font-mono, [data-mono] {
     background-color: rgb(var(--raised));
   }
 
-  /* Ligne qui demande une intervention : filet rouge à gauche (l'état l'emporte sur la sélection) */
-  .tbl tbody tr.row-alert td:first-child {
-    box-shadow: inset 2px 0 0 rgb(var(--danger));
+  /* Ligne qui demande une intervention : fond teinté de rouge (l'état l'emporte sur la sélection) */
+  .tbl tbody tr.row-alert td {
+    background-color: rgb(var(--danger) / 0.09);
+  }
+
+  .tbl tbody tr.row-alert:hover td {
+    background-color: rgb(var(--danger) / 0.14);
   }
 
   .tbl .col-end {
