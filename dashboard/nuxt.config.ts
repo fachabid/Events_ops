@@ -1,3 +1,5 @@
+import pkg from './package.json';
+
 export default defineNuxtConfig({
   compatibilityDate: '2024-04-03',
   ssr: false, // SPA Mode pour déploiement statique autonome servi par Fastify
@@ -84,6 +86,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
+      appVersion: pkg.version, // affichée dans la signature de la page de connexion
       apiBase: '', // Chemin relatif par défaut (même origine en production)
       // Identifiants de démonstration affichés sur la page de connexion.
       // Vides par défaut : ils ne sont renseignés qu'en développement, via dashboard/.env

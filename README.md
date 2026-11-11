@@ -85,7 +85,7 @@ In modern distributed systems and microservices architectures, sending webhooks 
 ### Option A: Complete Docker Deployment (1 Command)
 ```bash
 # Clone the repository
-git clone https://github.com/chabid19/Events_ops.git
+git clone https://github.com/fachabid/Events_ops.git
 cd Events_ops
 
 # Launch PostgreSQL and EventOps
@@ -204,4 +204,4 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
 
 ## 👤 Author
 
-Developed by **[Chabid](https://github.com/chabid19)**.
+Developed by **[CHABI DOSSOUMON Abdou Fawaz](https://github.com/fachabid)**.
