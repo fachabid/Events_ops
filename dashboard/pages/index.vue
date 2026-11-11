@@ -57,6 +57,10 @@
             pour voir le flux réagir.
           </li>
         </ol>
+        <details class="mt-2.5">
+          <summary class="cursor-pointer text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent">Envoyer depuis votre service (exemple curl)</summary>
+          <CodeBlock class="mt-2" :code="curlExample" label="Remplacez la clé d'API et l'identifiant de la destination" aria-label="Exemple de commande curl" />
+        </details>
       </div>
       <AppButton variant="ghost" size="sm" @click="dismissQuickstart">Masquer</AppButton>
     </aside>
@@ -212,6 +216,15 @@
 
 <script setup lang="ts">
 const { apiFetch } = useApi();
+
+// Exemple d'envoi pour un service : l'adresse est celle de cette console, la clé et la destination sont à remplacer
+const curlExample = computed(
+  () => `curl -X POST ${import.meta.client ? window.location.origin : 'https://votre-instance'}/api/v1/events \\
+  -H "Authorization: Bearer <votre clé d'API>" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: commande-1042" \\
+  -d '{"endpoint_id": "<identifiant de la destination>", "event_type": "order.created", "payload": {"order_id": 1042}}'`,
+);
 const { canOperate } = useAuth();
 const notify = useNotify();
 const { liveAttempts, isConnected } = useEventsStream();
