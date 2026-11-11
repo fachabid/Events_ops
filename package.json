@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Self-hosted, resilient webhook reliability engine and real-time ops dashboard",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "workspaces": [
     "server",
@@ -12,10 +15,9 @@
     "dev": "npm --workspace=server run dev",
     "build": "npm --workspace=dashboard run build && npm --workspace=server run build",
     "test": "npm --workspace=server run test",
-    "lint": "npm --workspace=server run lint",
     "db:migrate": "npm --workspace=server run db:migrate",
-    "docker:up": "docker compose up -d",
-    "docker:down": "docker compose down",
+    "docker:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres",
+    "docker:down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down",
     "mock:receiver": "npm --workspace=server run mock:receiver",
     "seed:demo": "npm --workspace=server run seed:demo"
   },

@@ -46,6 +46,9 @@ COPY --from=dashboard-builder /app/dashboard/dist ./dashboard/dist
 
 WORKDIR /app/server
 
+# Exécution sans privilèges (utilisateur « node » fourni par l'image)
+USER node
+
 EXPOSE 3000
 
 CMD ["node", "dist/index.js"]
