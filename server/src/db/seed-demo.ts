@@ -6,7 +6,19 @@ import { AuthService } from '../services/auth.js';
  * Script de réinitialisation et de peuplement de démonstration pour EventOps.
  * Génère des scénarios réels de production : FinTech, E-Commerce, Notifications, ERP Legacy et Partenaires CRM.
  */
+const CONFIRM_FLAG = '--erase-all-data';
+
 async function seedDemoData() {
+  // Ce script EFFACE toutes les données (utilisateurs compris) : il exige une confirmation explicite.
+  if (!process.argv.includes(CONFIRM_FLAG)) {
+    console.error(
+      `⛔ Ce script efface TOUTES les données de la base (événements, destinations, clés d'API, utilisateurs, audit)\n` +
+        `   puis la remplit avec des données de démonstration. Ne l'utilisez jamais sur une instance réelle.\n` +
+        `   Pour confirmer, relancez avec : ${CONFIRM_FLAG}\n` +
+        `   Exemple : npm run seed:demo -- ${CONFIRM_FLAG}`,
+    );
+    process.exit(1);
+  }
   console.log('🔄 Réinitialisation de la base de données EventOps...');
 
   const client = await pool.connect();

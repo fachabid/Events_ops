@@ -36,6 +36,7 @@ function getLoggerTransport() {
 
 export async function buildServer(): Promise<FastifyInstance> {
   const server = Fastify({
+    trustProxy: config.TRUST_PROXY,
     logger: {
       level: config.LOG_LEVEL,
       transport: getLoggerTransport(),
@@ -43,8 +44,10 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // 1. Plugins fondamentaux
+  // Même origine par défaut en production (la console est servie par le moteur) ; origines explicites via CORS_ORIGINS.
+  const corsOrigins = config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
   await server.register(cors, {
-    origin: true,
+    origin: corsOrigins.length > 0 ? corsOrigins : config.NODE_ENV === 'production' ? false : true,
     credentials: true,
   });
 

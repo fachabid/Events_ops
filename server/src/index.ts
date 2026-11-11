@@ -5,12 +5,15 @@ import { DeliveryWorker } from './worker/delivery-worker.js';
 import { CronScheduler } from './services/scheduler.js';
 import { EventStreamService } from './services/event-stream.js';
 import { pool } from './db/client.js';
-import { config } from './config.js';
+import { config, assertProductionSecrets } from './config.js';
 
 async function start() {
   console.log('⚡ Initialisation de EventOps (Webhook Reliability Engine)...');
 
   try {
+    // 0. Refus de démarrer en production avec des secrets par défaut
+    assertProductionSecrets();
+
     // 1. Exécution automatique des migrations SQL au démarrage
     await runMigrations();
 

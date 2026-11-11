@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { query } from '../db/client.js';
-import { config } from '../config.js';
+import { config, assertSafeAdminPassword } from '../config.js';
 
 export class AuthService {
   /**
@@ -53,6 +53,7 @@ export class AuthService {
   static async ensureInitialAdmin(): Promise<void> {
     const { rows } = await query('SELECT id FROM users LIMIT 1');
     if (rows.length === 0) {
+      assertSafeAdminPassword();
       console.log(`[Auth] Création du premier compte administrateur (${config.ADMIN_EMAIL})...`);
       const passwordHash = await this.hashPassword(config.ADMIN_PASSWORD);
       await query(

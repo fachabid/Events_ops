@@ -4,11 +4,21 @@ import { query } from '../../db/client.js';
 import { AuthService } from '../../services/auth.js';
 import { AuditService } from '../../services/audit.js';
 import { requireSession } from '../middleware/auth.js';
+import { config } from '../../config.js';
+import { LoginLimiter } from '../../services/login-limiter.js';
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
+
+/** Cookie Secure : suit le protocole réel de la requête (HTTPS direct ou derrière un proxy), sauf réglage explicite COOKIE_SECURE. */
+function isSecureRequest(request: FastifyRequest): boolean {
+  if (config.COOKIE_SECURE === 'true') return true;
+  if (config.COOKIE_SECURE === 'false') return false;
+  const forwarded = String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return request.protocol === 'https' || forwarded === 'https';
+}
 
 export async function authRoutes(fastify: FastifyInstance) {
   /**
@@ -25,6 +35,17 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const { email, password } = parseResult.data;
 
+    const wait = LoginLimiter.retryAfterSeconds(request.ip, email);
+    if (wait > 0) {
+      reply.header('Retry-After', String(wait));
+      return reply.status(429).send({
+        error: {
+          code: 'TOO_MANY_ATTEMPTS',
+          message: `Trop de tentatives de connexion. Réessayez dans ${Math.ceil(wait / 60)} minute(s).`,
+        },
+      });
+    }
+
     const sql = `
       SELECT id, email, password_hash, name, role, is_active
       FROM users
@@ -37,6 +58,7 @@ export async function authRoutes(fastify: FastifyInstance) {
     const userAgent = request.headers['user-agent'] || null;
 
     if (!user || !user.is_active) {
+      LoginLimiter.recordFailure(ipAddress, email);
       await AuditService.log({
         action: 'USER_LOGIN_FAILED',
         targetType: 'user',
@@ -52,6 +74,7 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const isMatch = await AuthService.comparePassword(password, user.password_hash);
     if (!isMatch) {
+      LoginLimiter.recordFailure(ipAddress, email);
       await AuditService.log({
         userId: user.id,
         action: 'USER_LOGIN_FAILED',
@@ -67,6 +90,8 @@ export async function authRoutes(fastify: FastifyInstance) {
       });
     }
 
+    LoginLimiter.recordSuccess(ipAddress, email);
+
     // Mise à jour de la date de dernière connexion
     await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
 
@@ -80,7 +105,7 @@ export async function authRoutes(fastify: FastifyInstance) {
     reply.setCookie('token', token, {
       path: '/',
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureRequest(request),
       sameSite: 'lax',
       maxAge: 7 * 24 * 60 * 60, // 7 jours
     });
