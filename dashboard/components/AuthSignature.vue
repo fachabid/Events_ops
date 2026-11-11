@@ -1,7 +1,7 @@
 <template>
   <p class="text-xs leading-relaxed text-ink-faint">
     EventOps v{{ appVersion }} · licence MIT<br />
-    Conçu par CHABI DOSSOUMON Abdou Fawaz<br />
+    Conçu par Abdou Fawaz CHABI DOSSOUMON<br />
     <a href="https://github.com/fachabid" target="_blank" rel="noopener noreferrer" class="text-ink-muted underline-offset-2 hover:text-ink hover:underline focus-visible:underline">github.com/fachabid</a>
   </p>
 </template>
