@@ -7,8 +7,8 @@ import { requireApiKeyOrSession, requireSession, requireRole } from '../middlewa
 const ingestEventSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
   event_type: z.string().min(1, 'Type d événement requis'),
-  payload: z.record(z.any()),
-  headers: z.record(z.string()).optional(),
+  payload: z.record(z.string(), z.any()),
+  headers: z.record(z.string(), z.string()).optional(),
   idempotency_key: z.string().optional(),
   scheduled_for: z.string().datetime({ message: 'Date scheduled_for ISO 8601 invalide' }).optional(),
 });

@@ -10,7 +10,7 @@ const createScheduleSchema = z.object({
   name: z.string().min(2, 'Le nom doit comporter au moins 2 caractères'),
   cron_expression: z.string().min(1, 'Expression cron requise'),
   event_type: z.string().min(1, 'Type d événement requis'),
-  payload: z.record(z.any()).default({}),
+  payload: z.record(z.string(), z.any()).default({}),
   is_active: z.boolean().default(true),
 });
 
@@ -18,7 +18,7 @@ const updateScheduleSchema = z.object({
   name: z.string().min(2).optional(),
   cron_expression: z.string().optional(),
   event_type: z.string().optional(),
-  payload: z.record(z.any()).optional(),
+  payload: z.record(z.string(), z.any()).optional(),
   is_active: z.boolean().optional(),
 });
 

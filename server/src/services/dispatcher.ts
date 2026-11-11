@@ -48,8 +48,10 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
       const ipFamily = safeIp.includes(':') ? 6 : 4;
       customDispatcher = new Agent({
         connect: {
-          lookup: (_hostname, _opts, callback) => {
-            callback(null, safeIp, ipFamily);
+          // Node peut demander une liste d'adresses (option « all ») ou une seule : on répond dans le bon format
+          lookup: (_hostname: string, opts: any, callback: any) => {
+            if (opts && opts.all) callback(null, [{ address: safeIp, family: ipFamily }]);
+            else callback(null, safeIp, ipFamily);
           },
         },
       });
@@ -76,7 +78,7 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
       method: 'POST',
       body: rawBody,
       headers: requestHeaders,
-      maxRedirections: 0, // Interdire les redirections non filtrées (protection SSRF)
+      // Aucune redirection suivie : undici.request() n'en suit jamais sans intercepteur dédié (protection SSRF)
       headersTimeout: bodyTimeout,
       bodyTimeout,
       dispatcher: customDispatcher,
