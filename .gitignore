@@ -46,3 +46,9 @@ Thumbs.db
 .temp/
 tmp/
 .hyperframes/
+
+# Supports de communication (vidéo, visuels, textes de lancement) : conservés en local, hors du dépôt
+brag-output/
+
+# Relevés locaux des outils de design (contiennent des chemins de la machine)
+dashboard/.impeccable/
