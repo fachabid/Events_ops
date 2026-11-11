@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: eventops
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: eventops_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eventops -d eventops_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://eventops:ci_password@localhost:5432/eventops_db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types du moteur
+        run: npx tsc --noEmit -p server
+      - name: Tests du moteur (base eventops_test créée automatiquement)
+        run: npm test
+      - name: Compilation de la console
+        run: npm --workspace=dashboard run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image Docker
+        run: docker build -t eventops:ci .

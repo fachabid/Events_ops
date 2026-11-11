@@ -1,207 +1,188 @@
-# EventOps ⚡
-> **Self-hosted, resilient webhook reliability engine and real-time ops engineering console.**
+# EventOps
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-24%20LTS-68a063?logo=node.js)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178c6?logo=typescript)](https://www.typescriptlang.org)
-[![Fastify](https://img.shields.io/badge/Fastify-5.x-000000?logo=fastify)](https://fastify.dev)
-[![Nuxt 3](https://img.shields.io/badge/Nuxt-3.x-00dc82?logo=nuxt.js)](https://nuxt.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%2B-336791?logo=postgresql)](https://www.postgresql.org)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ed?logo=docker)](https://www.docker.com)
+**Un moteur de fiabilité de webhooks, auto-hébergé, avec une console d'exploitation en temps réel.**
+Vos services lui confient leurs événements : il les livre signés, réessaie avec temporisation, ouvre un coupe-circuit quand une destination ne répond plus, et garde les échecs définitifs dans une file rejouable en un clic.
 
----
+[English version](README.en.md)
 
-## 📖 Overview
+[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-68a063?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify)](https://fastify.dev)
+[![Nuxt](https://img.shields.io/badge/Nuxt-3-00dc82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
-In modern distributed systems and microservices architectures, sending webhooks directly and synchronously to third-party endpoints is fragile:
-- Target servers may be down, slow, or returning rate limits (429/5xx).
-- Synchronous HTTP requests tie up backend sockets and exhaust network resources.
-- Network hiccups cause irreversible loss of critical events (payment notifications, order status, webhooks).
-- Engineering and SRE teams lack live operational visibility into failing deliveries.
+![Vue d'ensemble de la console : un incident, les indicateurs et le flux d'événements](docs/screenshots/02-vue-d-ensemble.png)
 
-**EventOps** is an open-source, lightweight, self-hosted infrastructure service that sits between your internal microservices and external webhook destinations. It guarantees delivery persistence, cryptographic security, failure tolerance, and real-time observability.
+## Pourquoi EventOps
 
----
+Envoyer un webhook directement, depuis le code de votre service, est fragile : le serveur distant peut être en panne ou lent, une coupure réseau perd l'événement, et personne ne sait ce qui a échoué ni pourquoi.
 
-## ✨ Key Features
+EventOps se place entre vos services et leurs destinations :
 
-- 🚀 **High-Throughput Ingestion**: Returns `202 Accepted` immediately with a unique tracking UUID; callers are never blocked.
-- 🔒 **Guaranteed Idempotency**: Prevents duplicate deliveries with strict unique operation keys (`UNIQUE(endpoint_id, idempotency_key)`).
-- 🔁 **Smart Exponential Backoff & Jitter**: Automatically spaces retry attempts with randomized dispersion ($\min(\text{max}, \text{base} \times 2^{\text{attempt}} + \text{jitter})$) to prevent thundering herd.
-- ⚡ **Circuit Breaker per Destination**: Pauses outbound requests when a target suffers consecutive outages (`CLOSED`, `OPEN`, `HALF_OPEN`), protecting your internal TCP connection pool.
-- 🛡️ **SSRF & DNS Rebinding Protection**: Blocks outbound requests to private RFC 1918 subnets, loopbacks, and cloud provider metadata IPs (`169.254.169.254`), with socket-level IP binding.
-- 🔐 **HMAC-SHA256 Signatures**: Injects `X-Webhook-Signature` with timestamp verification to guarantee message integrity and protect receivers against replay attacks.
-- ⏰ **Delayed & Recurring Webhooks (Cron Jobs)**: Schedule future one-off event deliveries (`scheduled_for`) or configure recurring cron-based triggers via Croner.
-- 🗄️ **Dead Letter Queue (DLQ) & 1-Click Replay**: Safely archives exhausted events with support for individual or bulk replay.
-- 👥 **Enterprise Authentication & Audit Trail**: User management with HttpOnly session cookies, API keys for microservices, and an immutable audit log of all operator actions.
-- 📊 **Real-time Ops Dashboard**: A modern, dark-themed engineering console built with **Nuxt 3** and powered by **Server-Sent Events (SSE)**.
+- **Vos données restent chez vous.** Un conteneur et PostgreSQL. Pas d'abonnement, pas de service tiers, pas de broker (ni Kafka, ni RabbitMQ, ni Redis).
+- **La fiabilité est lisible.** Chaque tentative, chaque circuit ouvert et chaque échec définitif sont visibles et expliqués. L'équipe voit en quelques secondes ce qui se passe et quoi faire.
+- **Pensé pour une petite équipe technique.** Trois rôles (administrateur, opérateur, lecteur), des clés d'API pour les services, un journal d'audit des actions.
 
----
+## Ce que fait le moteur
 
-## 🏗️ Architecture
+- **Réception immédiate.** `POST /api/v1/events` répond `202 Accepted` avec l'identifiant de suivi, l'appelant n'attend jamais la destination.
+- **Idempotence.** Une même `Idempotency-Key` pour une même destination ne crée jamais deux événements.
+- **Réessais avec temporisation.** Délai exponentiel (1 s, doublé à chaque essai, plafonné à 1 h) avec une part d'aléa pour éviter l'effet de troupeau. 5 tentatives par défaut.
+- **Coupe-circuit par destination.** Après 5 échecs consécutifs, les envois sont suspendus (états `CLOSED`, `OPEN`, `HALF_OPEN`) pour laisser le serveur récepteur se rétablir.
+- **Protection SSRF.** Les adresses privées, locales et les métadonnées cloud (`169.254.169.254`) sont refusées, avec épinglage de l'adresse IP validée pour bloquer le DNS rebinding. Les redirections ne sont jamais suivies.
+- **Signature HMAC-SHA256.** Chaque envoi porte `X-Webhook-Signature` avec un horodatage, pour que le récepteur vérifie l'origine et refuse les rejeux.
+- **Planifications.** Envois différés (`scheduled_for`) et récurrents (expressions cron).
+- **File de lettres mortes (DLQ).** Les événements épuisés sont conservés et rejouables un par un ou en lot.
+- **Console en temps réel.** Application Nuxt servie par le moteur lui-même, flux d'événements en direct (SSE), inspection de chaque tentative.
 
-```text
- ┌──────────────────────┐
- │ Internal Services    │
- │ (Microservices / API)│
- └──────────┬───────────┘
-            │ POST /api/v1/events (Bearer Token / API Key)
-            ▼
- ┌─────────────────────────────────────────────────────────────┐
- │ EventOps Core Engine (Fastify + TypeScript)                 │
- │                                                             │
- │  [Ingestion API] ──► 202 Accepted + Idempotency Check       │
- │         │                                                   │
- │         ▼                                                   │
- │  [PostgreSQL 16+] (JSONB, FOR UPDATE SKIP LOCKED, NOTIFY)   │
- │         ▲                                                   │
- │         │                                                   │
- │  [Concurrent Async Workers]                                 │
- │    ├── HMAC-SHA256 Signature Builder                        │
- │    ├── Anti-SSRF & DNS Rebinding Guard                      │
- │    ├── Circuit Breaker State Machine                        │
- │    └── Exponential Backoff + Jitter Calculator              │
- └─────────┬───────────────────────────────┬───────────────────┘
-           │                               │
-           │ POST Signed Webhook           │ Server-Sent Events (SSE)
-           ▼                               ▼
- ┌──────────────────────┐        ┌─────────────────────────────┐
- │ External Receivers   │        │ Ops Dashboard (Nuxt 3 SPA)  │
- │ (Third-party servers)│        │ - Live Delivery Ticker      │
- └──────────────────────┘        │ - Deep Event JSON Inspector │
-                                 │ - Circuit Breaker Reset     │
-                                 │ - Immutable Audit Trail     │
-                                 └─────────────────────────────┘
-```
+**Garantie de livraison : au moins une fois.** Un événement est considéré livré quand la destination répond en `2xx`. Un récepteur peut donc, dans de rares cas (réponse perdue après traitement), recevoir deux fois le même événement : l'en-tête `X-Webhook-Id` permet de dédupliquer côté récepteur.
 
----
+| | |
+| :--- | :--- |
+| ![Journal des événements et détail d'un échec](docs/screenshots/05-detail-echec.png) | ![Connexion](docs/screenshots/01-connexion.png) |
 
-## 🚀 Quickstart
+## Démarrage rapide (Docker)
 
-### Prerequisites
-- [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/)
-- [Node.js](https://nodejs.org/) v20+ / v24 LTS (for local development)
+Prérequis : [Docker](https://docs.docker.com/get-docker/) avec Compose, et `openssl` (présent sur macOS et Linux ; sous Windows, utilisez WSL).
 
-### Option A: Complete Docker Deployment (1 Command)
 ```bash
-# Clone the repository
 git clone https://github.com/fachabid/Events_ops.git
 cd Events_ops
 
-# Launch PostgreSQL and EventOps
+./scripts/init-env.sh        # crée .env avec des secrets uniques et affiche votre mot de passe
 docker compose up --build -d
 ```
-The console is immediately accessible at **`http://localhost:3000`**!
 
-### Option B: Local Development
+Ouvrez **http://localhost:3000** et connectez-vous avec l'adresse et le mot de passe affichés par `init-env.sh`. Le mot de passe reste dans `.env` (variable `ADMIN_PASSWORD`).
+
+EventOps **refuse de démarrer en production** avec les secrets ou mots de passe d'exemple du dépôt : c'est volontaire, ces valeurs sont publiques.
+
+### Découvrir avec des données de démonstration
+
+Pour voir la console remplie (destinations, échecs, circuits ouverts, audit) sans rien configurer :
+
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Start PostgreSQL
-npm run docker:up
-
-# 3. Run database migrations
-npm run db:migrate
-
-# 4. Start the mock webhook receiver (optional, for local testing)
-npm run mock:receiver
-
-# 5. Start the engine
-npm run dev
+docker compose exec eventops node dist/db/seed-demo.js --erase-all-data
 ```
 
-### Initial Credentials
-| Field | Value |
-| :--- | :--- |
-| **Email** | `admin@eventops.local` |
-| **Password** | `AdminEventOps2026!` |
+> **Attention.** Cette commande **efface toutes les données** (utilisateurs compris) et crée des comptes dont les mots de passe sont publics (`admin@eventops.local` / `AdminEventOps2026!`). N'exécutez-la que sur une instance de démonstration, jamais exposée sur Internet.
 
-*(Configurable via `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your `.env` file)*.
+## Vos cinq premières minutes
 
-### Dashboard
-The console is a Nuxt 3 single-page app (`dashboard/`), compiled to static files and served by the engine itself.
+1. **Déclarez une destination** (page *Destinations*) : le nom et l'URL qui recevra les webhooks. EventOps génère un secret de signature, affiché dans la fiche de la destination.
+2. **Créez une clé d'API** (page *Clés d'API*). Elle n'est affichée qu'une fois : copiez-la.
+3. **Envoyez un événement** depuis votre service :
 
-- **No external resource at runtime**: fonts (IBM Plex Sans, JetBrains Mono) and icons are bundled with the app.
-- **Design system**: see [`dashboard/DESIGN.md`](dashboard/DESIGN.md) (tokens, typography, components, accessibility rules).
-- **Login helper (development only)**: to get a "fill in" shortcut on the login page, copy `dashboard/.env.example` to `dashboard/.env` and set `NUXT_PUBLIC_DEMO_LOGIN_EMAIL` and `NUXT_PUBLIC_DEMO_LOGIN_PASSWORD`. These values are read **at build time** and must never be set for a production build (the Docker image does not define them, and `.dockerignore` keeps a local `dashboard/.env` out of the image).
+   ```bash
+   curl -X POST http://localhost:3000/api/v1/events \
+     -H "Authorization: Bearer <votre clé d'API>" \
+     -H "Content-Type: application/json" \
+     -H "Idempotency-Key: commande-1042" \
+     -d '{"endpoint_id": "<identifiant de la destination>", "event_type": "order.created", "payload": {"order_id": 1042}}'
+   ```
 
----
+   La réponse est un `202` avec l'identifiant de l'événement. Suivez-le dans *Événements* : tentatives, délais, réponse du serveur récepteur.
+4. **Vérifiez la signature côté récepteur** (voir ci-dessous).
 
-## 🎧 Mock Webhook Receiver
+La vue d'ensemble de la console propose les mêmes étapes, avec cette commande `curl` pré-remplie.
 
-For local integration tests and verifying retries, circuit breakers, and timeouts, run:
-```bash
-npm run mock:receiver
+### Vérifier la signature côté récepteur
+
+Chaque envoi contient `X-Webhook-Signature: t=<horodatage>,v1=<signature>`, où la signature est le HMAC-SHA256 de `<horodatage>.<corps brut>` avec le secret de la destination. Calculez-la sur le **corps brut** reçu, avant tout parsing JSON.
+
+Des exemples complets, testés contre le moteur : [`docs/examples/verify-signature.mjs`](docs/examples/verify-signature.mjs) (Node.js) et [`docs/examples/verify_signature.py`](docs/examples/verify_signature.py) (Python).
+
+```js
+import { verifyEventOpsSignature } from './verify-signature.mjs';
+
+const ok = verifyEventOpsSignature(rawBody, req.get('X-Webhook-Signature'), process.env.EVENTOPS_SECRET);
+if (!ok) return res.status(401).end();
 ```
-It starts an HTTP server on `http://localhost:4000` with the following test routes:
-- `POST http://localhost:4000/webhook/success` → Responds with `200 OK`.
-- `POST http://localhost:4000/webhook/flaky` → Fails with `503` twice, then recovers with `200 OK` (verifies backoff).
-- `POST http://localhost:4000/webhook/rate-limit` → Responds with `429 Too Many Requests`.
-- `POST http://localhost:4000/webhook/fail` → Fails with `500` permanently (verifies DLQ transition).
-- `POST http://localhost:4000/webhook/slow` → Hangs for 12 seconds (verifies 10s strict timeout).
 
----
+Répondez vite avec un `2xx` : tout autre code, ou un délai dépassé (10 s), déclenche un réessai.
 
-## 📚 API Reference
+## Mise en production
 
-### 1. Ingestion (`POST /api/v1/events`)
-Returns `202 Accepted` immediately. Callers can supply an `Idempotency-Key` header to prevent duplicate deliveries.
-```http
-POST /api/v1/events
-Authorization: Bearer <API_KEY>
-Content-Type: application/json
-Idempotency-Key: op_order_9981
+- **Secrets.** `./scripts/init-env.sh` génère des secrets uniques. Ne réutilisez jamais ceux d'un autre environnement.
+- **HTTPS.** Placez EventOps derrière un reverse proxy qui gère le certificat, par exemple Caddy :
 
-{
-  "endpoint_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "event_type": "invoice.paid",
-  "payload": {
-    "invoice_id": "inv_12345",
-    "amount": 4900,
-    "currency": "EUR"
+  ```
+  eventops.exemple.fr {
+      reverse_proxy localhost:3000
   }
-}
-```
+  ```
 
-### 2. Operators & Operations
-| Endpoint | Method | Description |
+  Puis mettez `TRUST_PROXY=true` dans `.env` (adresse IP réelle des clients, limitation des tentatives de connexion). Avec nginx, désactivez la mise en tampon pour le flux en direct : `proxy_buffering off;`.
+- **Cookie de session.** Il reçoit l'attribut `Secure` automatiquement quand la requête arrive en HTTPS (`COOKIE_SECURE=auto`). Sans HTTPS (réseau local), il fonctionne en HTTP.
+- **Base de données.** PostgreSQL n'est pas exposé en dehors du réseau Docker. Sauvegarde : `docker compose exec -T postgres pg_dump -U eventops eventops_db > sauvegarde.sql`.
+- **Mise à jour.** `git pull && docker compose up --build -d`. Les migrations s'appliquent au démarrage.
+- **Connexion.** Dix échecs en quinze minutes (même adresse IP et même e-mail) bloquent temporairement la connexion.
+- **Limites actuelles.** Le limiteur de tentatives de connexion est en mémoire, propre à chaque instance du moteur. L'interface de la console est en français uniquement.
+
+## Configuration
+
+Toutes les variables se règlent dans `.env` (modèle : [`.env.example`](.env.example)).
+
+| Variable | Défaut | Rôle |
 | :--- | :--- | :--- |
-| `/api/v1/auth/login` | `POST` | Authenticate and obtain HttpOnly session cookie |
-| `/api/v1/auth/logout` | `POST` | Invalidate session |
-| `/api/v1/auth/me` | `GET` | Get authenticated user info |
-| `/api/v1/stats/overview` | `GET` | Real-time system KPIs and summary |
-| `/api/v1/stream` | `GET` | Server-Sent Events (SSE) live feed |
-| `/api/v1/events` | `GET` | List & filter events (status, endpoint, search) |
-| `/api/v1/events/:id` | `GET` | Deep inspect event & delivery attempt history |
-| `/api/v1/events/:id/replay` | `POST` | 1-Click replay of failed or DLQ event |
-| `/api/v1/events/replay-dlq` | `POST` | Bulk replay of entire Dead Letter Queue |
-| `/api/v1/endpoints` | `GET`, `POST` | Manage destinations and HMAC secrets |
-| `/api/v1/endpoints/:id/reset-circuit` | `POST` | Reset tripped circuit breaker to `CLOSED` |
-| `/api/v1/schedules` | `GET`, `POST` | Manage cron-based recurring triggers |
-| `/api/v1/api-keys` | `GET`, `POST`, `DELETE` | Manage microservice ingestion API keys |
-| `/api/v1/audit-logs` | `GET` | Paginated immutable operator activity log |
+| `DATABASE_URL` | local | Connexion PostgreSQL |
+| `JWT_SECRET`, `COOKIE_SECRET` | aucun en production | Secrets de session, 32 caractères minimum |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | | Premier compte administrateur (créé au premier démarrage) |
+| `PORT`, `HOST` | `3000`, `0.0.0.0` | Adresse d'écoute |
+| `WORKER_CONCURRENCY` | `10` | Événements traités en parallèle |
+| `DEFAULT_MAX_RETRIES` | `5` | Tentatives avant la file DLQ |
+| `CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5` | Échecs consécutifs avant ouverture du circuit |
+| `CIRCUIT_BREAKER_RESET_TIMEOUT_MS` | `60000` | Attente avant de tester un circuit ouvert |
+| `SSRF_PROTECTION_ENABLED` | `true` | À ne désactiver que pour des tests locaux |
+| `TRUST_PROXY` | `false` | À activer derrière un reverse proxy de confiance |
+| `COOKIE_SECURE` | `auto` | `auto`, `true` ou `false` |
+| `CORS_ORIGINS` | vide | Origines autorisées à appeler l'API depuis un autre site |
 
----
-
-## 🧪 Testing
+## Développement
 
 ```bash
-# Run the complete test suite (unit + integration)
-npm test
-
-# Run tests in watch mode
-npm run test:watch
+npm install
+cp .env.example .env     # valeurs de développement
+npm run docker:up        # PostgreSQL seul, exposé sur 127.0.0.1
+npm run dev              # moteur + migrations + premier administrateur
 ```
 
----
+Le moteur sert la console compilée : après une modification de l'interface, lancez `npm --workspace=dashboard run build` puis rechargez la page.
 
-## 📄 License
+- **Tests** : `npm test`. Ils utilisent leur propre base (`eventops_test`), créée et migrée automatiquement, jamais votre base de développement.
+- **Données de démonstration** : `npm run seed:demo -- --erase-all-data` (efface la base visée).
+- **Récepteur de test** : `npm run mock:receiver` démarre un serveur sur `http://localhost:4000` avec des routes `/webhook/success`, `/webhook/flaky` (503 deux fois puis 200), `/webhook/rate-limit`, `/webhook/fail` et `/webhook/slow`. Comme EventOps refuse les adresses locales, lancez le moteur avec `SSRF_PROTECTION_ENABLED=false` pour ces essais (jamais en production).
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more information.
+Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) (conception du moteur), [`dashboard/PRODUCT.md`](dashboard/PRODUCT.md) et [`dashboard/DESIGN.md`](dashboard/DESIGN.md) (produit et système visuel de la console).
 
----
+## Référence de l'API
 
-## 👤 Author
+Les routes d'exploitation utilisent la session de la console (cookie). L'ingestion accepte une clé d'API : `Authorization: Bearer <clé>` ou `X-API-Key: <clé>`.
 
-Developed by **[CHABI DOSSOUMON Abdou Fawaz](https://github.com/fachabid)**.
+| Route | Méthode | Rôle |
+| :--- | :--- | :--- |
+| `/api/v1/events` | `POST` | Ingestion d'un événement (`202`, `Idempotency-Key` facultative) |
+| `/api/v1/events`, `/api/v1/events/:id` | `GET` | Liste filtrable, détail et historique des tentatives |
+| `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Rejeu d'un événement, rejeu de la file DLQ |
+| `/api/v1/endpoints` | `GET`, `POST`, `PATCH`, `DELETE` | Destinations et secrets de signature |
+| `/api/v1/endpoints/:id/reset-circuit` | `POST` | Remise à zéro d'un circuit ouvert |
+| `/api/v1/schedules` | `GET`, `POST`, `PATCH`, `DELETE` | Envois planifiés et cron |
+| `/api/v1/api-keys`, `/api/v1/users` | `GET`, `POST`, `PATCH`/`PUT`, `DELETE` | Clés d'API et utilisateurs |
+| `/api/v1/audit-logs` | `GET` | Journal d'audit paginé |
+| `/api/v1/stats/overview`, `/api/v1/stream` | `GET` | Indicateurs, flux en direct (SSE) |
+| `/api/v1/auth/login`, `/logout`, `/me` | `POST`, `POST`, `GET` | Session de la console |
+| `/health` | `GET` | Santé du moteur |
+
+## Sécurité et contribution
+
+- Signaler une vulnérabilité : voir [`SECURITY.md`](SECURITY.md).
+- Contribuer : voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE). Les polices IBM Plex Sans et JetBrains Mono, embarquées dans la console, sont sous licence SIL OFL (textes dans `dashboard/public/fonts/`).
+
+## Auteur
+
+Conçu par **[Abdou Fawaz CHABI DOSSOUMON](https://github.com/fachabid)**.

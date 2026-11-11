@@ -7,7 +7,7 @@
 
 ## 1. Vue d'Ensemble & Diagramme Système
 
-EventOps est conçu comme un **moteur de distribution asynchrone non-bloquant** et auto-hébergé, capable d'ingérer des flux massifs d'événements et de garantir leur livraison résiliente sans dépendre d'un broker de messages externe (zéro Kafka, zéro RabbitMQ, zéro Redis).
+EventOps est conçu comme un **moteur de distribution asynchrone non-bloquant** et auto-hébergé, conçu pour absorber des pics d'envois sans bloquer les appelants, et pour livrer chaque événement au moins une fois (réessais, coupe-circuit, file DLQ), sans dépendre d'un broker de messages externe (zéro Kafka, zéro RabbitMQ, zéro Redis).
 
 ```text
  ┌────────────────────────────────────────────────────────┐
@@ -23,7 +23,7 @@ EventOps est conçu comme un **moteur de distribution asynchrone non-bloquant** 
  │    ├── Vérification d'Idempotence Atomique (ON CONFLICT DO NOTHING)    │
  │    └── Persistance Transactionnelle (PostgreSQL ACID)                  │
  │         │                                                              │
- │         ├──► Retour HTTP 202 Accepted (< 5ms)                          │
+ │         ├──► Retour HTTP 202 Accepted (réponse immédiate)               │
  │         └──► Déclenchement PostgreSQL NOTIFY 'new_event'               │
  └──────────────────────────┬─────────────────────────────────────────────┘
                             │
@@ -49,7 +49,7 @@ EventOps est conçu comme un **moteur de distribution asynchrone non-bloquant** 
                     ▼ (Signed Webhook)        │  - Live Telemetry Stream  │
  ┌───────────────────────────────────────┐    │  - Circuit Breakers Ops   │
  │  Destinations Externes (Webhooks)     │    │  - 1-Click Replay (DLQ)   │
- │  (Serveurs clients, API tierces)      │    │  - Immutable Audit Trail  │
+ │  (Serveurs clients, API tierces)      │    │  - Audit Trail            │
  └───────────────────────────────────────┘    └───────────────────────────┘
 ```
 
@@ -71,10 +71,10 @@ FOR UPDATE OF ev SKIP LOCKED;
 ```
 
 ### Pourquoi ce choix ?
-1. **Zéro contention** : Les workers concurrents sautent instantanément les lignes verrouillées par les autres nœuds sans attendre la libération des verrous.
-2. **Consistance transactionnelle absolue (ACID)** : Impossible qu'un événement soit expédié en double par deux workers en parallèle.
+1. **Peu de contention** : les workers concurrents sautent les lignes verrouillées par les autres (`FOR UPDATE SKIP LOCKED`) au lieu d'attendre la libération des verrous.
+2. **Cohérence transactionnelle (ACID)** : le verrou de ligne empêche que deux workers prennent le même événement en parallèle.
 3. **Récupération automatique des crashs** : Si un nœud est tué brutalement (SIGKILL), PostgreSQL libère automatiquement ses verrous. Une routine de récupération réinitialise les événements orphelins restés en statut `PROCESSING` depuis plus de 5 minutes.
-4. **Réveil instantané (Zero-Lag)** : L'utilisation combinée de `LISTEN new_event` permet de déclencher le dépilage en moins de 1 milliseconde dès l'insertion d'un événement, sans attendre la prochaine itération du timer de polling.
+4. **Réveil rapide** : `LISTEN new_event` déclenche le dépilage dès l'insertion d'un événement, sans attendre le prochain cycle de polling.
 
 ---
 
