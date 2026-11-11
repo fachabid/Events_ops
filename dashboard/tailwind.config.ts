@@ -61,8 +61,8 @@ export default <Partial<Config>>{
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       fontSize: {
-        // Échelle : 12 (text-xs) / 13 (text-ui) / 14 (text-sm) / 16 / 20 / 24 / 36
-        ui: ['0.8125rem', { lineHeight: '1.25rem' }],
+        // Échelle : 12 (text-xs) / 14 (text-ui, corps) / 14 (text-sm) / 16 / 20 / 24 / 36
+        ui: ['0.875rem', { lineHeight: '1.375rem' }],
       },
       borderRadius: {
         // Rayon unique de l'interface. Les classes rounded existantes ne sont pas modifiées.

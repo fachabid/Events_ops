@@ -26,7 +26,7 @@ Définis dans `assets/css/main.css` (canaux RVB, pour `bg-canvas/50`) et exposé
 | Séparation marquée | `--line-strong` | `#55554e` | `border-line-strong` |
 | Contour de champ (3,3:1) | `--field` | `#6e6d64` | `border-field` |
 | Texte | `--text` | `#ecebe6` | `text-ink` |
-| Texte atténué | `--text-muted` | `#a8a69c` | `text-ink-muted` |
+| Texte atténué | `--text-muted` | `#bcbab0` | `text-ink-muted` |
 | Texte discret | `--text-faint` | `#9d9a90` | `text-ink-faint` |
 | Accent | `--accent` | `#4d9bff` | `bg-accent`, `text-accent` |
 | Réussi, sain | `--ok` | `#6fbf8b` | `text-ok`, `bg-ok` |
@@ -41,7 +41,7 @@ Rayon unique : `--radius` = 3 px (`rounded-ui`). Mode sombre uniquement.
 
 - **IBM Plex Sans** (400, 500, 600) pour l'interface. **JetBrains Mono** (400, 500) pour les données techniques uniquement : identifiants, URL, durées, codes HTTP, JSON, expressions cron. Jamais pour les boutons, les libellés ou les phrases.
 - Polices **auto-hébergées** (`public/fonts`, licences SIL OFL jointes). Aucune requête externe à l'exécution.
-- Échelle : 12 / 13 / 14 / 16 / 20 / 24 / 36 px. **Aucun texte sous 12 px.** Corps et cellules 13 px, texte secondaire 12 px, titre de page 20 px, chiffre dominant 36 px.
+- Échelle : 12 / 14 / 16 / 20 / 24 / 36 px. **Aucun texte sous 12 px.** Corps et cellules 14 px (interligne 22 px), texte secondaire 12 px, identifiants en monospace 12,5 px, en-têtes de colonne et titres de groupe en graisse 600, titre de page 20 px, chiffre dominant 36 px.
 - Graisses 400, 500 et 600 (titres). Pas de gras 700, pas de majuscules espacées.
 - Chiffres tabulaires partout où des nombres s'alignent. Ligatures désactivées dans la monospace (`->`, `==` restent lisibles).
 

@@ -16,7 +16,7 @@
         :class="gi > 0 ? 'mt-3 border-t border-line pt-3' : ''"
       >
         <!-- Étiquette de groupe : majuscules, petite, non interactive (jamais confondue avec une entrée) -->
-        <h2 :id="`nav-group-${gi}`" class="px-5 pb-1.5 text-xs font-medium uppercase tracking-[0.08em] text-ink-faint">{{ group.label }}</h2>
+        <h2 :id="`nav-group-${gi}`" class="px-5 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{{ group.label }}</h2>
         <ul class="grid gap-0.5 px-3">
           <li v-for="item in group.items" :key="item.path">
             <NuxtLink

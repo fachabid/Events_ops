@@ -16,7 +16,7 @@
     <header class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 lg:hidden">
       <AppButton variant="ghost" icon-only icon="i-heroicons-bars-3" aria-label="Ouvrir le menu" @click="drawerOpen = true" />
       <NuxtLink to="/" class="shrink-0" aria-label="EventOps, accueil"><AppMark :size="34" /></NuxtLink>
-      <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ currentLabel }}</p>
+      <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ titleVisible ? 'EventOps' : currentLabel }}</p>
       <StatusDot :tone="isConnected ? 'ok' : 'warn'" :label="isConnected ? undefined : 'Reconnexion…'" />
     </header>
 
@@ -46,6 +46,21 @@ const drawerOpen = ref(false);
 useDialogLabel('nav-drawer-title', () => drawerOpen.value);
 const mainEl = ref<HTMLElement | null>(null);
 
+// Barre haute (petit écran) : « EventOps » tant que le titre de la page est visible, puis le nom de la page une fois ce titre défilé
+const titleVisible = ref(true);
+let titleObserver: IntersectionObserver | null = null;
+function observeTitle(retry = true) {
+  titleObserver?.disconnect();
+  const h1 = mainEl.value?.querySelector('h1');
+  if (!h1) {
+    titleVisible.value = true;
+    if (retry) setTimeout(() => observeTitle(false), 300);
+    return;
+  }
+  titleObserver = new IntersectionObserver(([entry]) => (titleVisible.value = entry.isIntersecting), { root: mainEl.value });
+  titleObserver.observe(h1);
+}
+
 // Le titre de l'onglet suit la page courante (« Événements · EventOps »)
 const currentLabel = computed(() => navLabelFor(route.path));
 useHead({ title: () => currentLabel.value });
@@ -55,7 +70,10 @@ watch(
   () => route.path,
   () => {
     drawerOpen.value = false;
-    nextTick(() => mainEl.value?.focus({ preventScroll: true }));
+    nextTick(() => {
+      mainEl.value?.focus({ preventScroll: true });
+      observeTitle();
+    });
   },
 );
 
@@ -83,12 +101,14 @@ watch(
 
 onMounted(() => {
   connect();
+  observeTitle();
   refreshAlerts();
   alertsInterval = setInterval(refreshAlerts, 30000);
 });
 
 onUnmounted(() => {
   disconnect();
+  titleObserver?.disconnect();
   if (alertsTimer) clearTimeout(alertsTimer);
   if (alertsInterval) clearInterval(alertsInterval);
 });

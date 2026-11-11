@@ -76,7 +76,7 @@
           <template v-if="!hasFilters" #preview>
             <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 py-3">
               <p class="flex items-center gap-2 text-ink-muted"><span class="h-2 w-2 rounded-full bg-ok"></span>Livré</p>
-              <div class="min-w-0"><p class="font-mono text-[13px] text-ink">order.created</p><p class="truncate font-mono text-xs text-ink-faint">Facturation Stripe</p></div>
+              <div class="min-w-0"><p class="font-mono text-[13.5px] text-ink">order.created</p><p class="truncate font-mono text-xs text-ink-faint">Facturation Stripe</p></div>
               <p class="font-mono text-xs text-ink-faint">14:32:08</p>
             </div>
           </template>
@@ -113,7 +113,7 @@
                 </td>
                 <td class="max-w-[18rem]">
                   <div class="grid leading-snug">
-                    <button type="button" class="row-link truncate font-mono text-[13px] text-ink" @click.stop="openDetail(ev.id)">{{ ev.event_type }}</button>
+                    <button type="button" class="row-link text-left font-mono text-[13.5px] text-ink max-sm:[overflow-wrap:anywhere] sm:truncate" @click.stop="openDetail(ev.id)"><template v-for="(part, i) in typeParts(ev.event_type)" :key="i"><wbr v-if="i" />{{ part }}</template></button>
                     <span class="truncate font-mono text-xs text-ink-faint">{{ ev.id.slice(0, 8) }}<template v-if="ev.idempotency_key"> · clé {{ ev.idempotency_key }}</template></span>
                   </div>
                 </td>
@@ -221,6 +221,9 @@
 const { apiFetch } = useApi();
 const { canOperate } = useAuth();
 const notify = useNotify();
+
+// Un type d'événement long se coupe après un point ou un tiret bas plutôt qu'au milieu d'un mot (petits écrans)
+const typeParts = (t: string) => t.split(/(?<=[._-])/);
 
 const limit = 20;
 
