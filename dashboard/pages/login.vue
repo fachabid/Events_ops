@@ -1,13 +1,8 @@
 <template>
-  <div class="grid gap-5">
-    <div class="flex items-center gap-3 text-xl font-semibold tracking-tight">
-      <AppMark :size="64" />
-      EventOps
-    </div>
-
-    <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Connexion</h1>
-      <p class="mt-1 text-ui text-ink-muted">La fiabilité de vos webhooks, sous votre contrôle.</p>
+  <div class="grid gap-5 rounded-ui border border-line bg-surface p-5 sm:p-8">
+    <div class="border-b border-line pb-4 sm:pb-5">
+      <h1 class="text-[22px] font-semibold leading-tight tracking-tight">Se connecter</h1>
+      <p class="mt-0.5 text-ui text-ink-muted">à votre instance EventOps</p>
     </div>
 
     <form class="grid gap-4" novalidate @submit.prevent="handleSubmit">
