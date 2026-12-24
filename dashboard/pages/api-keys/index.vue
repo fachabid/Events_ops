@@ -5,13 +5,13 @@
         <template #description>
           Elles permettent à vos services d'envoyer des événements, avec l'en-tête <code class="font-mono text-xs text-ink">X-API-Key</code>.
         </template>
-        <AppButton icon="i-heroicons-arrow-path" :loading="loading && !firstLoad" @click="fetchKeys()">Actualiser</AppButton>
-        <AppButton v-if="canOperate" variant="primary" icon="i-heroicons-plus" @click="openCreateModal">Générer une clé</AppButton>
+        <AppButton icon="heroicons:arrow-path" :loading="loading && !firstLoad" @click="fetchKeys()">Actualiser</AppButton>
+        <AppButton v-if="canOperate" variant="primary" icon="heroicons:plus" @click="openCreateModal">Générer une clé</AppButton>
       </PageHeader>
 
       <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div class="relative min-w-[14rem] max-w-sm flex-1">
-          <UIcon name="i-heroicons-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+          <Icon name="heroicons:magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
           <AppInput
             v-model="searchInput"
             aria-label="Rechercher une clé"
@@ -50,7 +50,7 @@
             </div>
           </template>
           <AppButton v-if="hasFilters" @click="resetFilters">Réinitialiser les filtres</AppButton>
-          <AppButton v-else-if="canOperate" variant="primary" icon="i-heroicons-plus" @click="openCreateModal">Générer une clé</AppButton>
+          <AppButton v-else-if="canOperate" variant="primary" icon="heroicons:plus" @click="openCreateModal">Générer une clé</AppButton>
         </EmptyState>
 
         <div v-else class="overflow-x-auto" :aria-busy="loading || undefined">

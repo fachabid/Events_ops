@@ -1,8 +1,9 @@
 <template>
-  <UModal
+  <AppDialog
     :model-value="modelValue"
     :prevent-close="preventClose"
-    :ui="modalUi"
+    :labelledby="titleId"
+    :class="WIDTHS[size]"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div :class="['flex max-h-[calc(100vh-2rem)] flex-col', toneClass]">
@@ -17,7 +18,7 @@
             v-if="!hideClose"
             variant="ghost"
             icon-only
-            icon="i-heroicons-x-mark"
+            icon="heroicons:x-mark"
             aria-label="Fermer"
             :disabled="preventClose"
             @click="$emit('update:modelValue', false)"
@@ -33,13 +34,13 @@
         <slot name="footer" />
       </footer>
     </div>
-  </UModal>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 /**
  * Fenêtre modale : un seul gabarit (titre, croix, corps défilant, pied d'actions).
- * Le piège de focus, la touche Échap et le verrouillage du défilement viennent de Nuxt UI (UModal).
+ * Le piège de focus, la touche Échap et le verrouillage du défilement viennent de l'élément <dialog> (AppDialog).
  * `tone` ajoute un filet supérieur de 2 px : `danger` pour une action destructive, `warn` pour une action à vérifier.
  */
 const props = withDefaults(
@@ -60,13 +61,12 @@ defineEmits<{ (e: 'update:modelValue', value: boolean): void }>();
 
 const uid = useId();
 const titleId = `modal-title-${uid}`;
-useDialogLabel(titleId, () => props.modelValue);
 
 const WIDTHS: Record<string, string> = {
-  sm: 'sm:max-w-md',
-  md: 'sm:max-w-lg',
-  lg: 'sm:max-w-3xl',
-  xl: 'sm:max-w-4xl',
+  sm: 'max-w-md',
+  md: 'max-w-lg',
+  lg: 'max-w-3xl',
+  xl: 'max-w-4xl',
 };
 
 const toneClass = computed(() => {
@@ -74,14 +74,4 @@ const toneClass = computed(() => {
   if (props.tone === 'warn') return 'border-t-2 border-warn';
   return '';
 });
-
-const modalUi = computed(() => ({
-  background: 'bg-surface',
-  ring: 'ring-1 ring-line-strong',
-  rounded: 'rounded-ui',
-  shadow: 'shadow-none',
-  width: `w-full ${WIDTHS[props.size]}`,
-  overlay: { background: 'bg-canvas/80 dark:bg-canvas/80', transition: { enter: 'ease-out duration-150', leave: 'ease-in duration-100' } },
-  transition: { enter: 'ease-out duration-150', leave: 'ease-in duration-100' },
-}));
 </script>

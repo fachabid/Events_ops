@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import containerQueries from '@tailwindcss/container-queries';
 
 /*
  * Jetons de l'identité visuelle EventOps.
@@ -8,7 +9,9 @@ import type { Config } from 'tailwindcss';
  */
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
-export default <Partial<Config>>{
+export default <Config>{
+  content: ['./{components,composables,layouts,pages,utils}/**/*.{vue,ts}', './app.vue', './error.vue'],
+  plugins: [containerQueries],
   theme: {
     extend: {
       colors: {
@@ -40,21 +43,6 @@ export default <Partial<Config>>{
         danger: {
           DEFAULT: token('danger'),
           ink: token('danger-ink'),
-        },
-        // Échelle complète de l'accent, uniquement pour que Nuxt UI (ui.primary) reste cohérent
-        // avec l'identité pour les quelques éléments internes qu'il colore lui-même. 500 = accent.
-        steel: {
-          50: '#eaf3ff',
-          100: '#d4e7ff',
-          200: '#a9cfff',
-          300: '#7ab6ff',
-          400: '#6bb0ff',
-          500: '#4d9bff',
-          600: '#2f7fe6',
-          700: '#2565bd',
-          800: '#1f4f93',
-          900: '#1b3f73',
-          950: '#112746',
         },
       },
       fontFamily: {

@@ -5,13 +5,13 @@
         <template #description>
           Webhooks envoyés automatiquement selon un calendrier. Les fréquences sont exprimées en UTC, les prochaines exécutions s'affichent en heure locale.
         </template>
-        <AppButton icon="i-heroicons-arrow-path" :loading="loading && !firstLoad" @click="fetchSchedules()">Actualiser</AppButton>
-        <AppButton v-if="canOperate" variant="primary" icon="i-heroicons-plus" @click="openCreateModal">Nouvelle planification</AppButton>
+        <AppButton icon="heroicons:arrow-path" :loading="loading && !firstLoad" @click="fetchSchedules()">Actualiser</AppButton>
+        <AppButton v-if="canOperate" variant="primary" icon="heroicons:plus" @click="openCreateModal">Nouvelle planification</AppButton>
       </PageHeader>
 
       <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div class="relative min-w-[14rem] max-w-sm flex-1">
-          <UIcon name="i-heroicons-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+          <Icon name="heroicons:magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
           <AppInput
             v-model="searchInput"
             aria-label="Rechercher une planification"
@@ -51,7 +51,7 @@
             </div>
           </template>
           <AppButton v-if="hasFilters" @click="resetFilters">Réinitialiser les filtres</AppButton>
-          <AppButton v-else-if="canOperate" variant="primary" icon="i-heroicons-plus" @click="openCreateModal">Créer une planification</AppButton>
+          <AppButton v-else-if="canOperate" variant="primary" icon="heroicons:plus" @click="openCreateModal">Créer une planification</AppButton>
         </EmptyState>
 
         <div v-else :aria-busy="loading || undefined">

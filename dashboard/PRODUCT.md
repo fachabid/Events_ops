@@ -21,7 +21,7 @@ Application web monopage servie par le moteur lui-même. Mode sombre uniquement.
 ## Capabilities and Constraints
 - Écrans : vue d'ensemble, événements (journal et inspection), destinations (état du circuit, secret de signature), planifications (cron), clés d'API, utilisateurs, journal d'audit.
 - Aucune ressource externe à l'exécution (polices et icônes embarquées). Aucun changement des API, du modèle de données ni des règles métier dans le cadre du travail de design.
-- Technique : Nuxt 3 en mode SPA, Nuxt UI et Tailwind, serveur Fastify, PostgreSQL.
+- Technique : Nuxt 4 en mode SPA et Tailwind, serveur Fastify, PostgreSQL.
 - Pas de graphiques historiques aujourd'hui : l'API n'expose que des agrégats et la liste des événements.
 
 ## Brand Commitments

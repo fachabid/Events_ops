@@ -12,7 +12,7 @@
         variant="ghost"
         size="sm"
         icon-only
-        :icon="shown ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'"
+        :icon="shown ? 'heroicons:eye-slash' : 'heroicons:eye'"
         :aria-label="shown ? 'Masquer le secret' : 'Afficher le secret'"
         :aria-pressed="shown"
         @click="shown = !shown"

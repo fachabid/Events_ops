@@ -9,13 +9,13 @@
         >
           Rejouer toute la file DLQ
         </AppButton>
-        <AppButton icon="i-heroicons-arrow-path" :loading="loading && !firstLoad" @click="fetchEvents()">Actualiser</AppButton>
+        <AppButton icon="heroicons:arrow-path" :loading="loading && !firstLoad" @click="fetchEvents()">Actualiser</AppButton>
       </PageHeader>
 
       <!-- Filtres : recherche, destination, état -->
       <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div class="relative min-w-[14rem] max-w-md flex-1">
-          <UIcon name="i-heroicons-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+          <Icon name="heroicons:magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
           <AppInput
             v-model="searchInput"
             aria-label="Rechercher un événement"

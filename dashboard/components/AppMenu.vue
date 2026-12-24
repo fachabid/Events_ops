@@ -5,7 +5,7 @@
       variant="ghost"
       size="sm"
       icon-only
-      icon="i-heroicons-ellipsis-horizontal"
+      icon="heroicons:ellipsis-horizontal"
       :aria-label="label"
       aria-haspopup="menu"
       :aria-expanded="open"

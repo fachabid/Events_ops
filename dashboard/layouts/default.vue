@@ -14,18 +14,18 @@
 
     <!-- Petit écran : barre supérieure et tiroir de navigation -->
     <header class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 lg:hidden">
-      <AppButton variant="ghost" icon-only icon="i-heroicons-bars-3" aria-label="Ouvrir le menu" @click="drawerOpen = true" />
+      <AppButton variant="ghost" icon-only icon="heroicons:bars-3" aria-label="Ouvrir le menu" @click="drawerOpen = true" />
       <NuxtLink to="/" class="shrink-0" aria-label="EventOps, accueil"><AppMark :size="34" /></NuxtLink>
       <p class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{{ titleVisible ? 'EventOps' : currentLabel }}</p>
       <StatusDot :tone="isConnected ? 'ok' : 'warn'" :label="isConnected ? undefined : 'Reconnexion…'" />
     </header>
 
-    <USlideover v-model="drawerOpen" side="left" :ui="drawerUi">
+    <AppDialog v-model="drawerOpen" placement="left" labelledby="nav-drawer-title" class="max-w-[15rem]">
       <div class="flex h-dvh flex-col bg-surface">
         <h2 id="nav-drawer-title" class="sr-only">Menu de navigation</h2>
         <AppNav closable class="!h-auto min-h-0 flex-1" @navigate="drawerOpen = false" />
       </div>
-    </USlideover>
+    </AppDialog>
 
     <main id="contenu" ref="mainEl" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto outline-none">
       <div class="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
@@ -43,7 +43,6 @@ const { isConnected, connect, disconnect, liveAttempts } = useEventsStream();
 const { refresh: refreshAlerts } = useAlerts();
 
 const drawerOpen = ref(false);
-useDialogLabel('nav-drawer-title', () => drawerOpen.value);
 const mainEl = ref<HTMLElement | null>(null);
 
 // Barre haute (petit écran) : « EventOps » tant que le titre de la page est visible, puis le nom de la page une fois ce titre défilé
@@ -76,14 +75,6 @@ watch(
     });
   },
 );
-
-const drawerUi = {
-  background: 'bg-surface',
-  ring: 'ring-1 ring-line-strong',
-  shadow: 'shadow-none',
-  width: 'w-screen max-w-[15rem]',
-  overlay: { background: 'bg-canvas/80 dark:bg-canvas/80' },
-};
 
 // Les compteurs de la navigation suivent le flux en direct (regroupés), avec un filet de sécurité toutes les 30 s
 let alertsTimer: ReturnType<typeof setTimeout> | null = null;

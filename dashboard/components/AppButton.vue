@@ -13,7 +13,7 @@
       class="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent"
       aria-hidden="true"
     ></span>
-    <UIcon v-else-if="icon" :name="icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    <Icon v-else-if="icon" :name="icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
     <slot />
   </component>
 </template>

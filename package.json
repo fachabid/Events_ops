@@ -4,7 +4,7 @@
   "description": "Self-hosted, resilient webhook reliability engine and real-time ops dashboard",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.3 || >=24.15.0"
   },
   "type": "module",
   "workspaces": [

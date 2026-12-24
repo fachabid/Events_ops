@@ -3,7 +3,7 @@
     :variant="variant"
     :size="size"
     :icon-only="iconOnly"
-    :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
+    :icon="copied ? 'heroicons:check' : 'heroicons:clipboard-document'"
     :aria-label="iconOnly ? (copied ? copiedLabel : label) : undefined"
     @click="onCopy"
   >

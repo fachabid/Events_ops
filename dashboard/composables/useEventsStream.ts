@@ -28,6 +28,9 @@ export interface LiveCircuitEvent {
   nextProbeAt?: string;
 }
 
+/** Un onglet masqué libère sa connexion après ce délai : en HTTP/1.1, le navigateur n'en accorde que 6 par site. */
+const HIDDEN_GRACE_MS = 10_000;
+
 export function useEventsStream() {
   const liveAttempts = useState<LiveAttempt[]>('sse_live_attempts', () => []);
   const isConnected = useState<boolean>('sse_connected', () => false);
@@ -35,7 +38,9 @@ export function useEventsStream() {
   let eventSource: EventSource | null = null;
   let reconnectTimeout: any = null;
 
-  const connect = () => {
+  let hiddenTimeout: any = null;
+
+  const open = () => {
     if (import.meta.server) return;
     if (eventSource) return;
 
@@ -100,7 +105,7 @@ export function useEventsStream() {
         if (!reconnectTimeout) {
           reconnectTimeout = setTimeout(() => {
             reconnectTimeout = null;
-            connect();
+            open();
           }, 5000);
         }
       };
@@ -109,7 +114,7 @@ export function useEventsStream() {
     }
   };
 
-  const disconnect = () => {
+  const close = () => {
     if (reconnectTimeout) {
       clearTimeout(reconnectTimeout);
       reconnectTimeout = null;
@@ -119,6 +124,29 @@ export function useEventsStream() {
       eventSource = null;
       isConnected.value = false;
     }
+  };
+
+  const onVisibility = () => {
+    clearTimeout(hiddenTimeout);
+    if (document.hidden) hiddenTimeout = setTimeout(close, HIDDEN_GRACE_MS);
+    else open();
+  };
+
+  // pagehide : sans fermeture explicite, une page quittée (rechargement, retour arrière) garderait sa connexion ouverte
+  const connect = () => {
+    if (import.meta.server) return;
+    window.addEventListener('pagehide', close);
+    window.addEventListener('pageshow', open);
+    document.addEventListener('visibilitychange', onVisibility);
+    open();
+  };
+
+  const disconnect = () => {
+    window.removeEventListener('pagehide', close);
+    window.removeEventListener('pageshow', open);
+    document.removeEventListener('visibilitychange', onVisibility);
+    clearTimeout(hiddenTimeout);
+    close();
   };
 
   return {

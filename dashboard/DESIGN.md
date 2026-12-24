@@ -54,6 +54,8 @@ Rayon unique : `--radius` = 3 px (`rounded-ui`). Mode sombre uniquement.
 | `StatusDot` | Point d'état et libellé (`ok`, `warn`, `danger`, `info`, `failed`, `idle`) |
 | `AppTag` | Étiquette neutre (rôles, permissions, « Local », « Vous ») |
 | `AppModal`, `ConfirmModal` | Fenêtre : titre, corps défilant, pied. Filet supérieur ambre (action à vérifier) ou rouge (destructive) |
+| `AppDialog` | Base des fenêtres et des tiroirs : élément `<dialog>` natif (piège de focus, Échap, retour du focus) |
+| `AppToasts`, `AppToast` | Notifications, au-dessus des fenêtres ; le délai s'interrompt au survol et au focus |
 | `SidePanel` | Détail : colonne à droite de la liste sur grand écran, tiroir sur petit écran |
 | `AppMenu` | Menu « … » : clavier complet, sorti des tableaux, repositionné près des bords |
 | `AppTabs`, `FilterChips` | Onglets (changent de vue, trait d'accent) ; filtres (segment actif sur fond plus clair) |
@@ -63,7 +65,7 @@ Rayon unique : `--radius` = 3 px (`rounded-ui`). Mode sombre uniquement.
 
 Les tableaux sont des classes (`.tbl`, `.tbl-tight`, `.tbl-roomy`, `.row-link`, `.row-action`, `.row-alert`) et non un composant : chaque écran compose ses lignes.
 
-Composables : `useFormat` (dates, nombres, durées, pluriels), `useStatus` (libellés et couleurs des états), `useRoles`, `useNotify` (notifications), `useCopy`, `useUrlState` (filtres dans l'URL), `useNav`, `useDialogLabel`, `useMediaQuery`.
+Composables : `useFormat` (dates, nombres, durées, pluriels), `useStatus` (libellés et couleurs des états), `useRoles`, `useNotify` (notifications), `useCopy`, `useUrlState` (filtres dans l'URL), `useNav`, `useMediaQuery`.
 
 ## 5. Règles d'affichage
 

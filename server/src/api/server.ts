@@ -111,7 +111,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await server.register(statsRoutes, { prefix: '/api/v1/stats' });
   await server.register(statsRoutes, { prefix: '/api/v1/metrics' });
 
-  // 4. Service du Dashboard Nuxt 3 SPA si compilé
+  // 4. Service du Dashboard Nuxt SPA si compilé
   const possiblePaths = [
     path.resolve(process.cwd(), '../dashboard/dist'),
     path.resolve(process.cwd(), 'dashboard/dist'),

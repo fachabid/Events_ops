@@ -2,13 +2,13 @@
   <div class="flex min-h-0 items-start">
     <div class="min-w-0 flex-1">
       <PageHeader title="Utilisateurs" description="Trois rôles : administrateur, opérateur et lecteur.">
-        <AppButton icon="i-heroicons-arrow-path" :loading="loading && !firstLoad" @click="fetchUsers()">Actualiser</AppButton>
-        <AppButton v-if="isAdmin" variant="primary" icon="i-heroicons-plus" @click="openCreateModal">Ajouter un utilisateur</AppButton>
+        <AppButton icon="heroicons:arrow-path" :loading="loading && !firstLoad" @click="fetchUsers()">Actualiser</AppButton>
+        <AppButton v-if="isAdmin" variant="primary" icon="heroicons:plus" @click="openCreateModal">Ajouter un utilisateur</AppButton>
       </PageHeader>
 
       <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div class="relative min-w-[14rem] max-w-sm flex-1">
-          <UIcon name="i-heroicons-magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+          <Icon name="heroicons:magnifying-glass" class="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
           <AppInput
             v-model="searchInput"
             aria-label="Rechercher un utilisateur"

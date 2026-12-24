@@ -71,12 +71,14 @@ export class CircuitBreakerService {
            consecutive_failures = 0,
            opened_at = NULL,
            next_probe_at = NULL
-       WHERE endpoint_id = $1
-         AND (state <> 'CLOSED' OR consecutive_failures > 0)`,
+       WHERE endpoint_id = $1 AND state <> 'CLOSED'`,
       [endpointId]
     );
-    // Rien à signaler quand le circuit était déjà sain
-    if (!res.rowCount) return;
+    if (!res.rowCount) {
+      // Circuit déjà fermé : on efface les échecs passagers, sans annoncer un rétablissement
+      await query('UPDATE circuit_breakers SET consecutive_failures = 0 WHERE endpoint_id = $1 AND consecutive_failures > 0', [endpointId]);
+      return;
+    }
     try {
       await query(`NOTIFY circuit_reset, '${endpointId}'`);
     } catch {}

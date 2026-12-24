@@ -6,10 +6,10 @@
 type Level = 'success' | 'error' | 'warning' | 'info';
 
 const LEVELS: Record<Level, { icon: string; iconClass: string; border: string; timeout: number }> = {
-  success: { icon: 'i-heroicons-check-circle', iconClass: 'text-ok', border: 'border-ok', timeout: 4000 },
-  error: { icon: 'i-heroicons-exclamation-circle', iconClass: 'text-danger', border: 'border-danger', timeout: 8000 },
-  warning: { icon: 'i-heroicons-exclamation-triangle', iconClass: 'text-warn', border: 'border-warn', timeout: 8000 },
-  info: { icon: 'i-heroicons-information-circle', iconClass: 'text-accent', border: 'border-accent', timeout: 5000 },
+  success: { icon: 'heroicons:check-circle', iconClass: 'text-ok', border: 'border-l-ok', timeout: 4000 },
+  error: { icon: 'heroicons:exclamation-circle', iconClass: 'text-danger', border: 'border-l-danger', timeout: 8000 },
+  warning: { icon: 'heroicons:exclamation-triangle', iconClass: 'text-warn', border: 'border-l-warn', timeout: 8000 },
+  info: { icon: 'heroicons:information-circle', iconClass: 'text-accent', border: 'border-l-accent', timeout: 5000 },
 };
 
 export interface NotifyOptions {
@@ -22,26 +22,18 @@ export function errorMessage(err: any, fallback = 'Une erreur est survenue.'): s
 }
 
 export function useNotify() {
-  const toast = useToast();
+  const { add } = useToasts();
 
   const push = (level: Level, title: string, description?: string, options: NotifyOptions = {}) => {
     const cfg = LEVELS[level];
-    toast.add({
+    add({
       title,
       description,
       icon: cfg.icon,
+      iconClass: cfg.iconClass,
+      border: cfg.border,
+      urgent: level === 'error',
       timeout: options.timeout ?? cfg.timeout,
-      ui: {
-        background: `bg-raised border-l-2 ${cfg.border}`,
-        ring: 'ring-1 ring-line-strong',
-        rounded: 'rounded-ui',
-        shadow: 'shadow-none',
-        title: 'text-sm font-medium text-ink',
-        description: 'mt-0.5 text-xs leading-5 text-ink-muted',
-        icon: { base: 'flex-shrink-0 w-5 h-5', color: cfg.iconClass },
-        progress: { base: 'absolute bottom-0 end-0 start-0 h-0.5', background: 'bg-line-strong' },
-        closeButton: { base: 'text-ink-muted hover:text-ink' },
-      } as any,
     });
   };
 

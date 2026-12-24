@@ -5,7 +5,7 @@
         <AppMark :size="42" />
         EventOps
       </NuxtLink>
-      <AppButton v-if="closable" variant="ghost" icon-only icon="i-heroicons-x-mark" aria-label="Fermer le menu" class="-mr-2" @click="$emit('navigate')" />
+      <AppButton v-if="closable" variant="ghost" icon-only icon="heroicons:x-mark" aria-label="Fermer le menu" class="-mr-2" @click="$emit('navigate')" />
     </div>
 
     <nav aria-label="Navigation principale" class="min-h-0 flex-1 overflow-y-auto pb-4">
@@ -26,7 +26,7 @@
               :aria-current="isActive(item.path) ? 'page' : undefined"
               @click="$emit('navigate')"
             >
-              <UIcon :name="item.icon" class="h-4 w-4 shrink-0" :class="isActive(item.path) ? 'text-accent' : 'text-ink-faint'" aria-hidden="true" />
+              <Icon :name="item.icon" class="h-4 w-4 shrink-0" :class="isActive(item.path) ? 'text-accent' : 'text-ink-faint'" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
               <span v-if="countFor(item.path)" class="rounded-ui bg-danger/15 px-1.5 font-mono text-xs font-medium tabular-nums text-danger">
                 {{ countFor(item.path) }}<span class="sr-only"> {{ countLabel(item.path) }}</span>
@@ -47,7 +47,7 @@
           <p class="truncate text-ui font-medium leading-tight text-ink">{{ user?.name || 'Utilisateur' }}</p>
           <p class="truncate text-xs leading-tight text-ink-faint">{{ roleHumanLabel }}</p>
         </div>
-        <AppButton variant="ghost" size="sm" icon-only icon="i-heroicons-arrow-right-start-on-rectangle" aria-label="Se déconnecter" title="Se déconnecter" @click="logout" />
+        <AppButton variant="ghost" size="sm" icon-only icon="heroicons:arrow-right-start-on-rectangle" aria-label="Se déconnecter" title="Se déconnecter" @click="logout" />
       </div>
     </div>
   </div>

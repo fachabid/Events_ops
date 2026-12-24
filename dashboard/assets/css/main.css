@@ -102,6 +102,78 @@ code, pre, kbd, .font-mono, [data-mono] {
   }
 }
 
+/* Fenêtres modales et tiroirs (AppDialog) */
+.app-dialog {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid rgb(var(--line-strong));
+  background-color: rgb(var(--surface));
+  color: rgb(var(--text));
+  animation: dialog-fade 0.15s ease-out;
+}
+
+.app-dialog::backdrop {
+  background-color: rgb(var(--canvas) / 0.8);
+  animation: dialog-fade 0.15s ease-out;
+}
+
+.app-dialog--center {
+  width: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  border-radius: var(--radius);
+}
+
+.app-dialog--left,
+.app-dialog--right {
+  height: 100dvh;
+  max-height: none;
+  border-width: 0 0 0 1px;
+  margin: 0 0 0 auto;
+}
+
+.app-dialog--left {
+  border-width: 0 1px 0 0;
+  margin: 0 auto 0 0;
+}
+
+@keyframes dialog-fade {
+  from { opacity: 0; }
+}
+
+/* Notifications (AppToasts), en bas à droite : en haut, elles recouvriraient les boutons d'action des écrans */
+.app-toasts {
+  position: fixed;
+  inset: auto 0 0 auto;
+  width: min(24rem, 100vw);
+  max-height: 100dvh;
+  overflow: visible;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.app-toasts:popover-open {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.app-toasts > * {
+  pointer-events: auto;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
 @layer components {
   /* Champs de formulaire : contour 3:1, focus par bordure d'accent */
   .field-control {

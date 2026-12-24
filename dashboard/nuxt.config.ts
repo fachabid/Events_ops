@@ -1,12 +1,12 @@
 import pkg from './package.json';
 
 export default defineNuxtConfig({
-  compatibilityDate: '2024-04-03',
+  compatibilityDate: '2026-12-01',
   ssr: false, // SPA Mode pour déploiement statique autonome servi par Fastify
   telemetry: false,
 
   modules: [
-    '@nuxt/ui',
+    '@nuxt/icon',
   ],
 
   css: [
@@ -14,14 +14,14 @@ export default defineNuxtConfig({
     '~/assets/css/main.css',
   ],
 
-  colorMode: {
-    preference: 'dark',
-    fallback: 'dark',
+  // Tailwind est branché directement sur PostCSS (tailwind.config.ts)
+  postcss: {
+    plugins: { tailwindcss: {}, autoprefixer: {} },
   },
 
   app: {
     head: {
-      htmlAttrs: { lang: 'fr' },
+      htmlAttrs: { lang: 'fr', class: 'dark' },
       title: 'EventOps',
       meta: [
         { charset: 'utf-8' },
@@ -38,13 +38,9 @@ export default defineNuxtConfig({
     },
   },
 
-  ui: {
-    global: true,
-  },
-
   // Icônes embarquées dans l'application : aucune requête vers api.iconify.design à l'exécution.
-  // `scan` repère les icônes écrites dans les fichiers .vue ; `icons` ajoute celles que Nuxt UI utilise en
-  // interne et celles qui ne sont écrites que dans des composables (notifications).
+  // `scan` repère les icônes écrites dans les fichiers .vue ; `icons` ajoute celles qui ne sont écrites
+  // que dans des composables (navigation, notifications).
   icon: {
     provider: 'none',
     fallbackToApi: false,
@@ -58,22 +54,6 @@ export default defineNuxtConfig({
         'heroicons:information-circle',
         // navigation (useNav) et pied de barre
         'heroicons:squares-2x2','heroicons:bolt','heroicons:paper-airplane','heroicons:clock','heroicons:key','heroicons:users','heroicons:clipboard-document-list','heroicons:arrow-right-start-on-rectangle',
-        // Nuxt UI
-        'heroicons:arrow-path-20-solid',
-        'heroicons:arrows-up-down-20-solid',
-        'heroicons:bars-arrow-down-20-solid',
-        'heroicons:bars-arrow-up-20-solid',
-        'heroicons:check-20-solid',
-        'heroicons:chevron-double-left-20-solid',
-        'heroicons:chevron-double-right-20-solid',
-        'heroicons:chevron-down',
-        'heroicons:chevron-down-20-solid',
-        'heroicons:chevron-left-20-solid',
-        'heroicons:chevron-right-20-solid',
-        'heroicons:circle-stack-20-solid',
-        'heroicons:magnifying-glass-20-solid',
-        'heroicons:minus-20-solid',
-        'heroicons:x-mark-20-solid',
       ],
     },
   },

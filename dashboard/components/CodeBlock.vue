@@ -1,9 +1,9 @@
 <template>
   <div class="min-w-0">
-    <div v-if="label || $slots.actions || copy" class="mb-1.5 flex items-center justify-between gap-3">
+    <div v-if="label || $slots.actions || copy" class="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span v-if="label" class="text-xs text-ink-muted">{{ label }}</span>
       <span v-else></span>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <slot name="actions" />
         <CopyButton v-if="copy" :text="code" :label="copyLabel" />
       </div>

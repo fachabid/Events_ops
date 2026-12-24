@@ -15,18 +15,18 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Exploitation',
     items: [
-      { label: "Vue d'ensemble", path: '/', icon: 'i-heroicons-squares-2x2' },
-      { label: 'Événements', path: '/events', icon: 'i-heroicons-bolt' },
-      { label: 'Destinations', path: '/endpoints', icon: 'i-heroicons-paper-airplane' },
-      { label: 'Planifications', path: '/schedules', icon: 'i-heroicons-clock' },
+      { label: "Vue d'ensemble", path: '/', icon: 'heroicons:squares-2x2' },
+      { label: 'Événements', path: '/events', icon: 'heroicons:bolt' },
+      { label: 'Destinations', path: '/endpoints', icon: 'heroicons:paper-airplane' },
+      { label: 'Planifications', path: '/schedules', icon: 'heroicons:clock' },
     ],
   },
   {
     label: 'Administration',
     items: [
-      { label: "Clés d'API", path: '/api-keys', icon: 'i-heroicons-key' },
-      { label: 'Utilisateurs', path: '/users', icon: 'i-heroicons-users' },
-      { label: "Journal d'audit", path: '/audit', icon: 'i-heroicons-clipboard-document-list' },
+      { label: "Clés d'API", path: '/api-keys', icon: 'heroicons:key' },
+      { label: 'Utilisateurs', path: '/users', icon: 'heroicons:users' },
+      { label: "Journal d'audit", path: '/audit', icon: 'heroicons:clipboard-document-list' },
     ],
   },
 ];
