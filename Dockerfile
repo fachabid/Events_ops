@@ -1,32 +1,33 @@
-# Multi-stage production build for EventOps
-# Étape 1 : Construction du Dashboard Nuxt 3 SPA
-FROM node:22-alpine AS dashboard-builder
+# Construction multi-étapes d'EventOps
+# Étape 1 : console Nuxt (fichiers statiques)
+FROM node:24-alpine AS dashboard-builder
 WORKDIR /app
 
 COPY package*.json ./
 COPY dashboard/package.json ./dashboard/
 COPY server/package.json ./server/
 
-RUN npm install
+# --ignore-scripts : « nuxt prepare » a besoin des sources, copiées ensuite
+RUN npm ci --workspace=dashboard --ignore-scripts
 
 COPY dashboard/ ./dashboard/
 RUN npm --workspace=dashboard run build
 
-# Étape 2 : Compilation du serveur TypeScript
-FROM node:22-alpine AS server-builder
+# Étape 2 : compilation du moteur TypeScript
+FROM node:24-alpine AS server-builder
 WORKDIR /app
 
 COPY package*.json ./
 COPY server/package.json ./server/
 COPY dashboard/package.json ./dashboard/
 
-RUN npm install
+RUN npm ci --workspace=server --ignore-scripts
 
 COPY server/ ./server/
 RUN npm --workspace=server run build
 
-# Étape 3 : Image d'exécution de production minimale
-FROM node:22-alpine AS runner
+# Étape 3 : image d'exécution, dépendances de production du moteur uniquement
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -35,13 +36,11 @@ ENV HOST=0.0.0.0
 
 COPY package*.json ./
 COPY server/package.json ./server/
+COPY dashboard/package.json ./dashboard/
 
-# Installation exclusive des dépendances de production
-RUN npm install --omit=dev --workspace=server
+RUN npm ci --omit=dev --workspace=server --ignore-scripts && npm cache clean --force
 
-# Récupération des builds compilés
 COPY --from=server-builder /app/server/dist ./server/dist
-COPY --from=server-builder /app/server/src/db/migrations ./server/dist/db/migrations
 COPY --from=dashboard-builder /app/dashboard/dist ./dashboard/dist
 
 WORKDIR /app/server

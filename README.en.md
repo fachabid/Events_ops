@@ -6,10 +6,10 @@ Your services hand their events to it: it delivers them signed, retries with bac
 [Version française](README.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-68a063?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-24_LTS-68a063?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify)](https://fastify.dev)
-[![Nuxt](https://img.shields.io/badge/Nuxt-3-00dc82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
+[![Nuxt](https://img.shields.io/badge/Nuxt-4-00dc82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
 ![Console overview: an incident, key figures and the live event feed](docs/screenshots/02-vue-d-ensemble.png)
@@ -31,11 +31,11 @@ EventOps sits between your services and their destinations:
 - **Immediate acknowledgement.** `POST /api/v1/events` answers `202 Accepted` with a tracking id; the caller never waits for the destination.
 - **Idempotency.** The same `Idempotency-Key` for the same destination never creates two events.
 - **Retries with backoff.** Exponential delay (1 s, doubled on each try, capped at 1 h) with jitter to avoid thundering herds. 5 attempts by default.
-- **Circuit breaker per destination.** After 5 consecutive failures, sends are suspended (`CLOSED`, `OPEN`, `HALF_OPEN`) to let the receiving server recover.
-- **SSRF protection.** Private and loopback addresses and cloud metadata (`169.254.169.254`) are refused, and the validated IP is pinned to defeat DNS rebinding. Redirects are never followed.
+- **Circuit breaker per destination.** After 5 consecutive failures, sends are suspended (`CLOSED`, `OPEN`, `HALF_OPEN`) to let the receiving server recover, then a single probe request tests the recovery.
+- **SSRF protection.** Private, loopback and reserved addresses and cloud metadata (`169.254.169.254`) are refused, even when wrapped in IPv6, and the validated IP is pinned to defeat DNS rebinding. Redirects are never followed.
 - **HMAC-SHA256 signatures.** Every delivery carries `X-Webhook-Signature` with a timestamp so receivers can verify the origin and reject replays.
-- **Schedules.** Delayed (`scheduled_for`) and recurring (cron) deliveries.
-- **Dead letter queue (DLQ).** Exhausted events are kept and can be replayed one by one or in bulk.
+- **Schedules.** Delayed (`scheduled_for`) and recurring (cron, in UTC) deliveries. After downtime, a missed run is caught up only once.
+- **Dead letter queue (DLQ).** Exhausted events are kept and can be replayed one by one or in bulk, with a fresh set of attempts.
 - **Real-time console.** A Nuxt app served by the engine itself, live feed (SSE), per-attempt inspection.
 
 **Delivery guarantee: at least once.** An event counts as delivered when the destination answers `2xx`. In rare cases (a response lost after processing) a receiver may get the same event twice: use the `X-Webhook-Id` header to deduplicate on your side.
@@ -120,6 +120,8 @@ Answer quickly with a `2xx`: any other status, or a timeout (10 s), triggers a r
 - **Database.** PostgreSQL is not exposed outside the Docker network. Backup: `docker compose exec -T postgres pg_dump -U eventops eventops_db > backup.sql`.
 - **Updates.** `git pull && docker compose up --build -d`. Migrations run at startup.
 - **Sign-in.** Ten failures in fifteen minutes (same IP and same e-mail) temporarily block sign-in.
+- **Several instances.** Several engines can share one database: each event and each cron run is claimed by a single instance.
+- **Data volume.** Events, attempts and the audit log are kept forever: watch the size of the database. There is no automatic purge yet.
 - **Current limits.** The login rate limiter lives in memory, per engine instance. The console interface is French only.
 
 ## Configuration
@@ -132,7 +134,8 @@ Every variable is set in `.env` (template: [`.env.example`](.env.example)).
 | `JWT_SECRET`, `COOKIE_SECRET` | none in production | Session secrets, 32 characters minimum |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | | First administrator account (created on first start) |
 | `PORT`, `HOST` | `3000`, `0.0.0.0` | Listening address |
-| `WORKER_CONCURRENCY` | `10` | Events processed in parallel |
+| `WORKER_CONCURRENCY` | `10` | Maximum simultaneous deliveries, per instance |
+| `WORKER_POLL_INTERVAL_MS` | `1000` | Queue polling interval, on top of notifications |
 | `DEFAULT_MAX_RETRIES` | `5` | Attempts before the DLQ |
 | `CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5` | Consecutive failures before a circuit opens |
 | `CIRCUIT_BREAKER_RESET_TIMEOUT_MS` | `60000` | Wait before probing an open circuit |
@@ -142,6 +145,8 @@ Every variable is set in `.env` (template: [`.env.example`](.env.example)).
 | `CORS_ORIGINS` | empty | Origins allowed to call the API from another site |
 
 ## Development
+
+Requirements: Node.js 24 (see `.nvmrc`), or 22.22.3 and later.
 
 ```bash
 npm install
@@ -160,13 +165,13 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) (engine design, in French), [`dashboard
 
 ## API reference
 
-Operations routes use the console session (cookie). Ingestion accepts an API key: `Authorization: Bearer <key>` or `X-API-Key: <key>`.
+Operations routes use the console session (cookie). API keys are sent as `Authorization: Bearer <key>` or `X-API-Key: <key>` and carry one or both permissions: `events:write` (send events) and `events:read` (read events and key figures).
 
 | Route | Method | Purpose |
 | :--- | :--- | :--- |
 | `/api/v1/events` | `POST` | Ingest an event (`202`, optional `Idempotency-Key`) |
 | `/api/v1/events`, `/api/v1/events/:id` | `GET` | Filterable list, details and attempt history |
-| `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Replay one event, replay the DLQ |
+| `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Replay a failed event (`409` otherwise), replay the DLQ |
 | `/api/v1/endpoints` | `GET`, `POST`, `PATCH`, `DELETE` | Destinations and signing secrets |
 | `/api/v1/endpoints/:id/reset-circuit` | `POST` | Reset an open circuit |
 | `/api/v1/schedules` | `GET`, `POST`, `PATCH`, `DELETE` | Scheduled and cron deliveries |

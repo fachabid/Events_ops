@@ -18,6 +18,7 @@ Le projet est en version 0.x : seule la dernière version publiée reçoit des c
 - Refus de démarrer en production avec des secrets, un mot de passe PostgreSQL ou un mot de passe administrateur d'exemple.
 - Mots de passe hachés (bcrypt), clés d'API stockées sous forme de hachage, session en cookie `HttpOnly` (`Secure` en HTTPS).
 - Limitation des tentatives de connexion, CORS limité à la même origine en production.
+- Permissions des clés d'API (`events:write`, `events:read`) ; secrets de signature masqués au rôle lecteur et absents du journal d'audit.
 - Protection SSRF avec épinglage d'adresse IP, aucune redirection suivie.
 - Signature HMAC-SHA256 horodatée des webhooks envoyés.
 

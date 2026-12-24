@@ -41,7 +41,12 @@ Thumbs.db
 *.swp
 *.swo
 
+# Documents de travail internes : conservés en local, hors du dépôt
+docs/internal/
+
 # Rapports et caches temporaires
+__pycache__/
+*.pyc
 .cache/
 .temp/
 tmp/

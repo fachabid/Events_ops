@@ -45,7 +45,7 @@ EventOps est conçu comme un **moteur de distribution asynchrone non-bloquant** 
  │  ├── Circuit Breaker State Machine    │                  │ Events (SSE)
  │  └── Exponential Backoff + Jitter     │                  ▼
  └──────────────────┬────────────────────┘    ┌───────────────────────────┐
-                    │ HTTP/HTTPS Post         │  Ops Console (Nuxt 3 SPA) │
+                    │ HTTP/HTTPS Post         │  Ops Console (Nuxt 4 SPA) │
                     ▼ (Signed Webhook)        │  - Live Telemetry Stream  │
  ┌───────────────────────────────────────┐    │  - Circuit Breakers Ops   │
  │  Destinations Externes (Webhooks)     │    │  - 1-Click Replay (DLQ)   │
@@ -66,7 +66,7 @@ JOIN endpoints ep ON ev.endpoint_id = ep.id
 WHERE ev.status = 'PENDING'
   AND ev.next_retry_at <= NOW()
 ORDER BY ev.next_retry_at ASC
-LIMIT 10
+LIMIT $1 -- places libres du worker
 FOR UPDATE OF ev SKIP LOCKED;
 ```
 
@@ -75,6 +75,9 @@ FOR UPDATE OF ev SKIP LOCKED;
 2. **Cohérence transactionnelle (ACID)** : le verrou de ligne empêche que deux workers prennent le même événement en parallèle.
 3. **Récupération automatique des crashs** : Si un nœud est tué brutalement (SIGKILL), PostgreSQL libère automatiquement ses verrous. Une routine de récupération réinitialise les événements orphelins restés en statut `PROCESSING` depuis plus de 5 minutes.
 4. **Réveil rapide** : `LISTEN new_event` déclenche le dépilage dès l'insertion d'un événement, sans attendre le prochain cycle de polling.
+5. **Une seule boucle par instance** : elle remplit les places libres (`WORKER_CONCURRENCY`), une destination lente n'occupe donc que ses propres places. À l'arrêt, les envois en cours se terminent.
+
+Le planificateur suit le même principe : l'échéance `schedules.next_run_at` est verrouillée puis avancée dans la transaction qui crée l'événement. Plusieurs instances ne produisent pas de doublon, et une modification s'applique immédiatement.
 
 ---
 
@@ -122,7 +125,7 @@ Chaque destination (endpoint) dispose de son propre automate d'état pour proté
 
 * **CLOSED** : Trafic normal. Les compteurs d'échecs sont à zéro.
 * **OPEN** : Déclenché après 5 échecs consécutifs. Tout le trafic sortant vers cette destination est mis en pause immédiate (reprogrammé à 15s) sans consommer de requête réseau.
-* **HALF_OPEN** : Après un délai de temporisation (par défaut 60s), une sonde unique est autorisée à passer. Si elle réussit, le circuit se referme (`CLOSED`). Si elle échoue, le circuit retourne immédiatement en `OPEN`.
+* **HALF_OPEN** : Après un délai de temporisation (par défaut 60s), une sonde unique est autorisée à passer, réservée par un `UPDATE` conditionnel (une seule pour toutes les instances). Si elle réussit, le circuit se referme (`CLOSED`). Si elle échoue, le circuit retourne immédiatement en `OPEN`.
 
 ---
 
@@ -132,7 +135,7 @@ Chaque destination (endpoint) dispose de son propre automate d'état pour proté
 Les moteurs de webhooks classiques souffrent souvent d'une faille TOCTOU (*Time-of-Check to Time-of-Use*) : ils vérifient l'URL par DNS, puis laissent la bibliothèque HTTP ré-exécuter une requête DNS autonome vers une adresse IP locale piratée (`169.254.169.254` ou loopback).
 
 **Dans EventOps** :
-1. `validateUrlSafety()` valide que le protocole est `http:` ou `https:` et que toutes les adresses IP résolues sont publiques (hors RFC 1918, RFC 3927, loopback, multicast).
+1. `validateUrlSafety()` valide que le protocole est `http:` ou `https:` et que toutes les adresses IP résolues sont publiques (hors RFC 1918, RFC 3927, CGNAT, loopback, multicast et autres plages réservées, y compris une IPv4 encapsulée en IPv6).
 2. `dispatchWebhook()` instancie un Agent Undici personnalisé forçant l'adresse IP de socket (`lookup` callback) sur **l'adresse IP exacte préalablement validée**. Aucun appel DNS supplémentaire ne peut dérouter la connexion vers une ressource privée.
 
 ### Signatures Cryptographiques HMAC-SHA256
@@ -148,7 +151,8 @@ L'inclusion du timestamp $t$ et la comparaison en temps constant (`crypto.timing
 
 ## 6. Observabilité & Télémétrie Temps Réel (SSE)
 
-La console Nuxt 3 ne pratique aucun polling excessif. Elle s'abonne à `GET /api/v1/stream` (Server-Sent Events) :
+La console Nuxt 4 ne pratique aucun polling excessif. Elle s'abonne à `GET /api/v1/stream` (Server-Sent Events) :
 1. Les workers et triggers SQL émettent des notifications `NOTIFY attempt_created, '<event_id>'`.
 2. Le service `EventStreamService` écoute ces notifications et diffuse les paquets de télémétrie en streaming JSON aux navigateurs connectés.
 3. Un heartbeat périodique (15 secondes) maintient les connexions persistantes ouvertes à travers les proxies et reverse-proxies Nginx/Cloudflare.
+4. La console ferme son flux quand la page est quittée ou l'onglet masqué : en HTTP/1.1, un navigateur n'accorde que 6 connexions par site.

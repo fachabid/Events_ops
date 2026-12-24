@@ -6,10 +6,10 @@ Vos services lui confient leurs événements : il les livre signés, réessaie a
 [English version](README.en.md)
 
 [![Licence : MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-68a063?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/Node.js-24_LTS-68a063?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify)](https://fastify.dev)
-[![Nuxt](https://img.shields.io/badge/Nuxt-3-00dc82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
+[![Nuxt](https://img.shields.io/badge/Nuxt-4-00dc82?logo=nuxt.js&logoColor=white)](https://nuxt.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
 ![Vue d'ensemble de la console : un incident, les indicateurs et le flux d'événements](docs/screenshots/02-vue-d-ensemble.png)
@@ -29,11 +29,11 @@ EventOps se place entre vos services et leurs destinations :
 - **Réception immédiate.** `POST /api/v1/events` répond `202 Accepted` avec l'identifiant de suivi, l'appelant n'attend jamais la destination.
 - **Idempotence.** Une même `Idempotency-Key` pour une même destination ne crée jamais deux événements.
 - **Réessais avec temporisation.** Délai exponentiel (1 s, doublé à chaque essai, plafonné à 1 h) avec une part d'aléa pour éviter l'effet de troupeau. 5 tentatives par défaut.
-- **Coupe-circuit par destination.** Après 5 échecs consécutifs, les envois sont suspendus (états `CLOSED`, `OPEN`, `HALF_OPEN`) pour laisser le serveur récepteur se rétablir.
-- **Protection SSRF.** Les adresses privées, locales et les métadonnées cloud (`169.254.169.254`) sont refusées, avec épinglage de l'adresse IP validée pour bloquer le DNS rebinding. Les redirections ne sont jamais suivies.
+- **Coupe-circuit par destination.** Après 5 échecs consécutifs, les envois sont suspendus (états `CLOSED`, `OPEN`, `HALF_OPEN`) pour laisser le serveur récepteur se rétablir, puis une seule requête sonde teste la reprise.
+- **Protection SSRF.** Les adresses privées, locales ou réservées et les métadonnées cloud (`169.254.169.254`) sont refusées, y compris encapsulées en IPv6, avec épinglage de l'adresse IP validée pour bloquer le DNS rebinding. Les redirections ne sont jamais suivies.
 - **Signature HMAC-SHA256.** Chaque envoi porte `X-Webhook-Signature` avec un horodatage, pour que le récepteur vérifie l'origine et refuse les rejeux.
-- **Planifications.** Envois différés (`scheduled_for`) et récurrents (expressions cron).
-- **File de lettres mortes (DLQ).** Les événements épuisés sont conservés et rejouables un par un ou en lot.
+- **Planifications.** Envois différés (`scheduled_for`) et récurrents (expressions cron, en UTC). Après un arrêt, une échéance manquée est rattrapée une seule fois.
+- **File de lettres mortes (DLQ).** Les événements épuisés sont conservés et rejouables un par un ou en lot, avec un nouveau quota complet de tentatives.
 - **Console en temps réel.** Application Nuxt servie par le moteur lui-même, flux d'événements en direct (SSE), inspection de chaque tentative.
 
 **Garantie de livraison : au moins une fois.** Un événement est considéré livré quand la destination répond en `2xx`. Un récepteur peut donc, dans de rares cas (réponse perdue après traitement), recevoir deux fois le même événement : l'en-tête `X-Webhook-Id` permet de dédupliquer côté récepteur.
@@ -118,6 +118,8 @@ Répondez vite avec un `2xx` : tout autre code, ou un délai dépassé (10 s), d
 - **Base de données.** PostgreSQL n'est pas exposé en dehors du réseau Docker. Sauvegarde : `docker compose exec -T postgres pg_dump -U eventops eventops_db > sauvegarde.sql`.
 - **Mise à jour.** `git pull && docker compose up --build -d`. Les migrations s'appliquent au démarrage.
 - **Connexion.** Dix échecs en quinze minutes (même adresse IP et même e-mail) bloquent temporairement la connexion.
+- **Plusieurs instances.** Plusieurs moteurs peuvent partager la même base : chaque événement et chaque échéance cron sont réservés par une seule instance.
+- **Volume de données.** Les événements, les tentatives et le journal d'audit sont conservés sans limite de durée : surveillez la taille de la base. La purge automatique n'existe pas encore.
 - **Limites actuelles.** Le limiteur de tentatives de connexion est en mémoire, propre à chaque instance du moteur. L'interface de la console est en français uniquement.
 
 ## Configuration
@@ -130,7 +132,8 @@ Toutes les variables se règlent dans `.env` (modèle : [`.env.example`](.env.ex
 | `JWT_SECRET`, `COOKIE_SECRET` | aucun en production | Secrets de session, 32 caractères minimum |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | | Premier compte administrateur (créé au premier démarrage) |
 | `PORT`, `HOST` | `3000`, `0.0.0.0` | Adresse d'écoute |
-| `WORKER_CONCURRENCY` | `10` | Événements traités en parallèle |
+| `WORKER_CONCURRENCY` | `10` | Envois simultanés au maximum, par instance |
+| `WORKER_POLL_INTERVAL_MS` | `1000` | Intervalle de vérification de la file, en plus des notifications |
 | `DEFAULT_MAX_RETRIES` | `5` | Tentatives avant la file DLQ |
 | `CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5` | Échecs consécutifs avant ouverture du circuit |
 | `CIRCUIT_BREAKER_RESET_TIMEOUT_MS` | `60000` | Attente avant de tester un circuit ouvert |
@@ -140,6 +143,8 @@ Toutes les variables se règlent dans `.env` (modèle : [`.env.example`](.env.ex
 | `CORS_ORIGINS` | vide | Origines autorisées à appeler l'API depuis un autre site |
 
 ## Développement
+
+Prérequis : Node.js 24 (voir `.nvmrc`), ou 22.22.3 et plus.
 
 ```bash
 npm install
@@ -158,13 +163,13 @@ Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) (conception du moteur), [`dashboard/PR
 
 ## Référence de l'API
 
-Les routes d'exploitation utilisent la session de la console (cookie). L'ingestion accepte une clé d'API : `Authorization: Bearer <clé>` ou `X-API-Key: <clé>`.
+Les routes d'exploitation utilisent la session de la console (cookie). Les clés d'API se transmettent par `Authorization: Bearer <clé>` ou `X-API-Key: <clé>` et portent une ou deux permissions : `events:write` (envoyer des événements) et `events:read` (lire les événements et les indicateurs).
 
 | Route | Méthode | Rôle |
 | :--- | :--- | :--- |
 | `/api/v1/events` | `POST` | Ingestion d'un événement (`202`, `Idempotency-Key` facultative) |
 | `/api/v1/events`, `/api/v1/events/:id` | `GET` | Liste filtrable, détail et historique des tentatives |
-| `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Rejeu d'un événement, rejeu de la file DLQ |
+| `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Rejeu d'un événement en échec (`409` sinon), rejeu de la file DLQ |
 | `/api/v1/endpoints` | `GET`, `POST`, `PATCH`, `DELETE` | Destinations et secrets de signature |
 | `/api/v1/endpoints/:id/reset-circuit` | `POST` | Remise à zéro d'un circuit ouvert |
 | `/api/v1/schedules` | `GET`, `POST`, `PATCH`, `DELETE` | Envois planifiés et cron |
