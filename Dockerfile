@@ -1,6 +1,6 @@
 # Construction multi-étapes d'EventOps
 # Étape 1 : console Nuxt (fichiers statiques)
-FROM node:24-alpine AS dashboard-builder
+FROM node:26-alpine AS dashboard-builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -14,7 +14,7 @@ COPY dashboard/ ./dashboard/
 RUN npm --workspace=dashboard run build
 
 # Étape 2 : compilation du moteur TypeScript
-FROM node:24-alpine AS server-builder
+FROM node:26-alpine AS server-builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -27,7 +27,7 @@ COPY server/ ./server/
 RUN npm --workspace=server run build
 
 # Étape 3 : image d'exécution, dépendances de production du moteur uniquement
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
