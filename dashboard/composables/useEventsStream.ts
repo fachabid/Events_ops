@@ -29,7 +29,7 @@ export interface LiveCircuitEvent {
 }
 
 /** Un onglet masqué libère sa connexion après ce délai : en HTTP/1.1, le navigateur n'en accorde que 6 par site. */
-const HIDDEN_GRACE_MS = 10_000;
+const HIDDEN_GRACE_MS = 2_000;
 
 export function useEventsStream() {
   const liveAttempts = useState<LiveAttempt[]>('sse_live_attempts', () => []);
