@@ -168,7 +168,7 @@ Les routes d'exploitation utilisent la session de la console (cookie). Les clés
 
 | Route | Méthode | Rôle |
 | :--- | :--- | :--- |
-| `/api/v1/events` | `POST` | Ingestion d'un événement (`202`, `Idempotency-Key` facultative) |
+| `/api/v1/events` | `POST` | Ingestion d'un événement (`202`, `Idempotency-Key` facultative ; `503` si la base est saturée : réessayez avec la même clé) |
 | `/api/v1/events`, `/api/v1/events/:id` | `GET` | Liste filtrable, détail et historique des tentatives |
 | `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Rejeu d'un événement en échec (`409` sinon), rejeu de la file DLQ |
 | `/api/v1/endpoints` | `GET`, `POST`, `PATCH`, `DELETE` | Destinations et secrets de signature |

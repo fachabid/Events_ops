@@ -30,3 +30,11 @@ export async function query<T extends pg.QueryResultRow = any>(
 export async function getClient(): Promise<pg.PoolClient> {
   return pool.connect();
 }
+
+// 53300 : trop de connexions ; 57P01 à 57P03 : PostgreSQL s'arrête ou démarre
+const UNAVAILABLE_CODES = new Set(['53300', '57P01', '57P02', '57P03', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']);
+
+/** Vrai si l'erreur vient d'une base saturée ou injoignable : l'appelant peut réessayer plus tard. */
+export function isDatabaseUnavailable(err: any): boolean {
+  return UNAVAILABLE_CODES.has(err?.code) || err?.message === 'timeout exceeded when trying to connect';
+}

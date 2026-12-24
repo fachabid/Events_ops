@@ -2,6 +2,23 @@ import { FastifyRequest, FastifyReply } from 'fastify';
 import { query } from '../../db/client.js';
 import { AuthService } from '../../services/auth.js';
 
+const LAST_USED_INTERVAL_MS = 60_000;
+const lastTouched = new Map<string, number>();
+
+/**
+ * Note la date de dernière utilisation, au plus une fois par minute et par clé.
+ * Une écriture par requête mettrait tous les envois en file sur le verrou de la même ligne,
+ * jusqu'à occuper toutes les connexions à la base.
+ */
+function touchApiKey(id: string): void {
+  const now = Date.now();
+  if (now - (lastTouched.get(id) ?? 0) < LAST_USED_INTERVAL_MS) return;
+  lastTouched.set(id, now);
+  query('UPDATE api_keys SET last_used_at = NOW() WHERE id = $1', [id]).catch((err) =>
+    console.error('[ApiKey] Échec update last_used_at:', err)
+  );
+}
+
 export interface AuthenticatedUser {
   id: string;
   email: string;
@@ -150,10 +167,7 @@ export function requireApiKeyOrRole(permission: ApiKeyPermission, allowedRoles: 
         });
       }
 
-      // Mise à jour asynchrone de la date de dernière utilisation
-      query('UPDATE api_keys SET last_used_at = NOW() WHERE id = $1', [res.rows[0].id]).catch((err) =>
-        console.error('[ApiKey] Échec update last_used_at:', err)
-      );
+      touchApiKey(res.rows[0].id);
 
       request.apiKey = { id: res.rows[0].id, name: res.rows[0].name, permissions };
       return;

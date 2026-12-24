@@ -169,7 +169,7 @@ Operations routes use the console session (cookie). API keys are sent as `Author
 
 | Route | Method | Purpose |
 | :--- | :--- | :--- |
-| `/api/v1/events` | `POST` | Ingest an event (`202`, optional `Idempotency-Key`) |
+| `/api/v1/events` | `POST` | Ingest an event (`202`, optional `Idempotency-Key`; `503` when the database is saturated: retry with the same key) |
 | `/api/v1/events`, `/api/v1/events/:id` | `GET` | Filterable list, details and attempt history |
 | `/api/v1/events/:id/replay`, `/api/v1/events/replay-dlq` | `POST` | Replay a failed event (`409` otherwise), replay the DLQ |
 | `/api/v1/endpoints` | `GET`, `POST`, `PATCH`, `DELETE` | Destinations and signing secrets |

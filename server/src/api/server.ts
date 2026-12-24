@@ -7,6 +7,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
+import { isDatabaseUnavailable } from '../db/client.js';
 
 // Import des routes
 import { authRoutes } from './routes/auth.js';
@@ -68,6 +69,13 @@ export async function buildServer(): Promise<FastifyInstance> {
     // Identifiant mal formé dans l'URL ou un filtre (UUID, nombre) : erreur de l'appelant, pas du moteur
     if (error.code === '22P02') {
       return reply.status(400).send({ error: { code: 'INVALID_PARAMETER', message: 'Paramètre invalide.' } });
+    }
+
+    if (isDatabaseUnavailable(error)) {
+      request.log.error(error);
+      return reply.status(503).header('Retry-After', '5').send({
+        error: { code: 'SERVICE_UNAVAILABLE', message: 'Base de données momentanément indisponible. Réessayez dans quelques secondes.' },
+      });
     }
 
     const statusCode = error.statusCode || 500;
