@@ -26,9 +26,9 @@ const envSchema = z.object({
   ADMIN_NAME: z.string().default('Master Admin'),
 
   // Paramètres Worker
-  WORKER_CONCURRENCY: z.coerce.number().default(10),
-  WORKER_POLL_INTERVAL_MS: z.coerce.number().default(1000),
-  DEFAULT_MAX_RETRIES: z.coerce.number().default(5),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(10),
+  WORKER_POLL_INTERVAL_MS: z.coerce.number().int().min(50).default(1000),
+  DEFAULT_MAX_RETRIES: z.coerce.number().int().min(1).default(5),
   // Cookie de session : « auto » ajoute Secure quand la requête arrive en HTTPS (directement ou via un proxy qui envoie X-Forwarded-Proto)
   COOKIE_SECURE: z.enum(['auto', 'true', 'false']).default('auto'),
   // À activer derrière un reverse proxy de confiance : request.ip lit alors X-Forwarded-For
@@ -42,8 +42,8 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((val) => val === 'true'),
-  CIRCUIT_BREAKER_FAILURE_THRESHOLD: z.coerce.number().default(5),
-  CIRCUIT_BREAKER_RESET_TIMEOUT_MS: z.coerce.number().default(60000),
+  CIRCUIT_BREAKER_FAILURE_THRESHOLD: z.coerce.number().int().min(1).default(5),
+  CIRCUIT_BREAKER_RESET_TIMEOUT_MS: z.coerce.number().int().min(1).default(60000),
 });
 
 export type Config = z.infer<typeof envSchema>;

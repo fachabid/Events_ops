@@ -40,36 +40,24 @@ export class CircuitBreakerService {
 
   /**
    * Détermine si une requête réseau peut être expédiée vers cet endpoint.
-   * Gère la transition automatique de 'OPEN' vers 'HALF_OPEN' si le délai de sonde est atteint.
+   *
+   * Quand le délai de repos est écoulé, une seule sonde est autorisée : la réservation est un UPDATE
+   * conditionnel, donc un seul appelant l'obtient, même entre plusieurs instances du moteur.
+   * La réservation expire après 60 secondes, au cas où l'instance qui sonde s'arrêterait brutalement.
    */
   static async canExecute(endpointId: string): Promise<boolean> {
     const cb = await this.getOrCreate(endpointId);
+    if (cb.state === 'CLOSED') return true;
 
-    // 1. Circuit Normal (Fermé) -> Tout passe
-    if (cb.state === 'CLOSED') {
-      return true;
-    }
-
-    // 2. Circuit Ouvert (Panne cible en cours) -> Vérifier si le délai de test est arrivé
-    if (cb.state === 'OPEN') {
-      const now = new Date();
-      if (cb.next_probe_at && now >= new Date(cb.next_probe_at)) {
-        // Transition vers HALF_OPEN pour tester la cible avec une requête sonde
-        await query(
-          `UPDATE circuit_breakers SET state = 'HALF_OPEN', updated_at = NOW() WHERE endpoint_id = $1`,
-          [endpointId]
-        );
-        return true;
-      }
-      return false; // Circuit toujours ouvert : bloquer l'envoi réseau
-    }
-
-    // 3. Circuit Half-Open -> Autoriser la tentative sonde
-    if (cb.state === 'HALF_OPEN') {
-      return true;
-    }
-
-    return false;
+    const probe = await query(
+      `UPDATE circuit_breakers
+       SET state = 'HALF_OPEN', next_probe_at = NOW() + INTERVAL '60 seconds'
+       WHERE endpoint_id = $1
+         AND state IN ('OPEN', 'HALF_OPEN')
+         AND (next_probe_at IS NULL OR next_probe_at <= NOW())`,
+      [endpointId]
+    );
+    return probe.rowCount === 1;
   }
 
   /**
@@ -77,84 +65,57 @@ export class CircuitBreakerService {
    * Rétablit le circuit en position normale (CLOSED) et remet le compteur d'échecs à zéro.
    */
   static async recordSuccess(endpointId: string): Promise<void> {
-    const sql = `
-      UPDATE circuit_breakers
-      SET state = 'CLOSED',
-          consecutive_failures = 0,
-          opened_at = NULL,
-          next_probe_at = NULL,
-          updated_at = NOW()
-      WHERE endpoint_id = $1
-    `;
-    await query(sql, [endpointId]);
+    const res = await query(
+      `UPDATE circuit_breakers
+       SET state = 'CLOSED',
+           consecutive_failures = 0,
+           opened_at = NULL,
+           next_probe_at = NULL
+       WHERE endpoint_id = $1
+         AND (state <> 'CLOSED' OR consecutive_failures > 0)`,
+      [endpointId]
+    );
+    // Rien à signaler quand le circuit était déjà sain
+    if (!res.rowCount) return;
     try {
       await query(`NOTIFY circuit_reset, '${endpointId}'`);
     } catch {}
   }
 
   /**
-   * Enregistre un échec de livraison.
-   * Si le seuil d'échecs consécutifs est atteint, ouvre le coupe-circuit.
+   * Enregistre un échec de livraison, en une seule instruction SQL pour que des échecs simultanés soient tous comptés.
+   * Ouvre le circuit si le seuil est atteint, ou si la sonde (HALF_OPEN) échoue.
    */
   static async recordFailure(
     endpointId: string,
     threshold: number = config.CIRCUIT_BREAKER_FAILURE_THRESHOLD,
     resetTimeoutMs: number = config.CIRCUIT_BREAKER_RESET_TIMEOUT_MS
   ): Promise<{ tripped: boolean; newState: CircuitState; consecutiveFailures: number }> {
-    const cb = await this.getOrCreate(endpointId);
-    const newFailures = cb.consecutive_failures + 1;
-    const now = new Date();
+    await this.getOrCreate(endpointId);
 
-    // Cas A : La tentative de sonde en HALF_OPEN a échoué -> Re-bascule immédiate en OPEN
-    if (cb.state === 'HALF_OPEN') {
-      const nextProbe = new Date(now.getTime() + resetTimeoutMs);
-      await query(
-        `UPDATE circuit_breakers 
-         SET state = 'OPEN', 
-             consecutive_failures = $2, 
-             last_failure_at = $3, 
-             next_probe_at = $4,
-             updated_at = NOW()
-         WHERE endpoint_id = $1`,
-        [endpointId, newFailures, now, nextProbe]
-      );
-      try {
-        await query(`NOTIFY circuit_tripped, '${endpointId}'`);
-      } catch {}
-      return { tripped: true, newState: 'OPEN', consecutiveFailures: newFailures };
-    }
-
-    // Cas B : Circuit CLOSED atteignant le seuil maximal d'échecs consécutifs
-    if (newFailures >= threshold) {
-      const nextProbe = new Date(now.getTime() + resetTimeoutMs);
-      await query(
-        `UPDATE circuit_breakers 
-         SET state = 'OPEN', 
-             consecutive_failures = $2, 
-             opened_at = $3, 
-             last_failure_at = $3, 
-             next_probe_at = $4,
-             updated_at = NOW()
-         WHERE endpoint_id = $1`,
-        [endpointId, newFailures, now, nextProbe]
-      );
-      try {
-        await query(`NOTIFY circuit_tripped, '${endpointId}'`);
-      } catch {}
-      return { tripped: true, newState: 'OPEN', consecutiveFailures: newFailures };
-    }
-
-    // Cas C : Échec simple sous le seuil -> Reste CLOSED avec incrément
-    await query(
-      `UPDATE circuit_breakers 
-       SET consecutive_failures = $2, 
-           last_failure_at = $3,
-           updated_at = NOW()
-       WHERE endpoint_id = $1`,
-      [endpointId, newFailures, now]
+    // Un échec tardif sur un circuit déjà OPEN est compté sans repousser la prochaine sonde
+    const trips = `(state = 'HALF_OPEN' OR (state = 'CLOSED' AND consecutive_failures + 1 >= $2::int))`;
+    const res = await query<{ state: CircuitState; consecutive_failures: number; tripped: boolean }>(
+      `UPDATE circuit_breakers
+       SET consecutive_failures = consecutive_failures + 1,
+           last_failure_at = NOW(),
+           opened_at = CASE WHEN ${trips} THEN COALESCE(opened_at, NOW()) ELSE opened_at END,
+           next_probe_at = CASE WHEN ${trips} THEN NOW() + $3::int * INTERVAL '1 millisecond' ELSE next_probe_at END,
+           state = CASE WHEN ${trips} THEN 'OPEN' ELSE state END
+       WHERE endpoint_id = $1
+       RETURNING state, consecutive_failures,
+                 (state = 'OPEN' AND next_probe_at = NOW() + $3::int * INTERVAL '1 millisecond') AS tripped`,
+      [endpointId, threshold, resetTimeoutMs]
     );
 
-    return { tripped: false, newState: 'CLOSED', consecutiveFailures: newFailures };
+    // La destination a pu être supprimée pendant l'envoi
+    const row = res.rows[0] ?? { state: 'CLOSED' as CircuitState, consecutive_failures: 0, tripped: false };
+    if (row.tripped) {
+      try {
+        await query(`NOTIFY circuit_tripped, '${endpointId}'`);
+      } catch {}
+    }
+    return { tripped: row.tripped, newState: row.state, consecutiveFailures: row.consecutive_failures };
   }
 
   /**

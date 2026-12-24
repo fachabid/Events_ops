@@ -1,4 +1,5 @@
-import { pool, query, getClient } from '../db/client.js';
+import type { PoolClient } from 'pg';
+import { query, getClient } from '../db/client.js';
 import { dispatchWebhook } from '../services/dispatcher.js';
 import { CircuitBreakerService } from '../services/circuit-breaker.js';
 import { calculateNextRetryDate, isRetryableHttpStatus, isRetryableNetworkError } from '../services/retry.js';
@@ -19,9 +20,12 @@ interface LockedEvent {
 }
 
 export class DeliveryWorker {
-  private isRunning: boolean = false;
-  private pollTimeout: NodeJS.Timeout | null = null;
+  private isRunning = false;
   private listenClient: any = null;
+  private loopPromise: Promise<void> | null = null;
+  private readonly inFlight = new Set<Promise<void>>();
+  private wakeRequested = false;
+  private wakeSleeper: (() => void) | null = null;
 
   /**
    * Démarre le worker asynchrone et l'écoute des notifications PostgreSQL.
@@ -34,25 +38,27 @@ export class DeliveryWorker {
     // 1. Mise en place de l'écoute LISTEN/NOTIFY pour réveil instantané
     await this.setupNotificationListener();
 
-    // 2. Lancement de la boucle de traitement
-    this.scheduleNextPoll(0);
+    // 2. Lancement de l'unique boucle de traitement
+    this.loopPromise = this.runLoop();
   }
 
   /**
-   * Arrête proprement le worker.
+   * Arrête proprement le worker : plus aucun événement n'est pris, et les envois en cours se terminent
+   * (chaque envoi est borné par le délai HTTP du dispatcher).
    */
   async stop(): Promise<void> {
     this.isRunning = false;
-    if (this.pollTimeout) {
-      clearTimeout(this.pollTimeout);
-      this.pollTimeout = null;
-    }
+    this.wake();
+    await this.loopPromise;
+    this.loopPromise = null;
+    await Promise.allSettled([...this.inFlight]);
 
-    if (this.listenClient) {
+    const client = this.listenClient;
+    this.listenClient = null;
+    if (client) {
       try {
-        await this.listenClient.query('UNLISTEN *');
-        this.listenClient.release();
-        this.listenClient = null;
+        await client.query('UNLISTEN *');
+        client.release();
       } catch (err) {
         console.error('[Worker] Erreur lors de la fermeture de la connexion LISTEN :', err);
       }
@@ -62,85 +68,101 @@ export class DeliveryWorker {
 
   /**
    * Configure un client dédié pour écouter les canaux PostgreSQL.
-   * Permet un réveil à la milliseconde sans attendre le prochain intervalle de polling.
+   * Permet un réveil immédiat sans attendre le prochain intervalle de polling.
    */
   private async setupNotificationListener(): Promise<void> {
+    let client: any;
     try {
-      this.listenClient = await getClient();
-      await this.listenClient.query('LISTEN new_event');
-      await this.listenClient.query('LISTEN dlq_replayed');
-
-      this.listenClient.on('notification', (msg: any) => {
-        // Un nouvel événement ou un rejeu vient d'arriver -> réveil immédiat !
-        if (this.isRunning) {
-          this.triggerImmediatePoll();
-        }
-      });
-
-      this.listenClient.on('error', (err: any) => {
+      client = await getClient();
+      client.on('notification', () => this.wake());
+      client.on('error', (err: any) => {
+        if (this.listenClient !== client) return;
         console.error('[Worker Listen Error] Perte de connexion LISTEN :', err);
-        // Tentative de reconnexion après 5 secondes
-        setTimeout(() => {
-          if (this.isRunning) this.setupNotificationListener();
-        }, 5000);
+        this.listenClient = null;
+        client.release(true); // connexion morte : retirée du pool
+        this.retryNotificationListener();
       });
+      await client.query('LISTEN new_event');
+      await client.query('LISTEN dlq_replayed');
+      this.listenClient = client;
     } catch (err) {
       console.error('[Worker] Impossible d établir la connexion LISTEN :', err);
+      client?.release(true);
+      this.retryNotificationListener();
     }
   }
 
-  private triggerImmediatePoll() {
-    if (this.pollTimeout) {
-      clearTimeout(this.pollTimeout);
-      this.pollTimeout = null;
-    }
-    setImmediate(() => this.runPollCycle());
+  /** Sans LISTEN, le polling périodique continue d'assurer les livraisons ; on retente toutes les 5 secondes. */
+  private retryNotificationListener(): void {
+    setTimeout(() => {
+      if (this.isRunning && !this.listenClient) void this.setupNotificationListener();
+    }, 5000).unref();
   }
 
-  private scheduleNextPoll(delayMs: number = config.WORKER_POLL_INTERVAL_MS) {
-    if (!this.isRunning) return;
-    this.pollTimeout = setTimeout(() => this.runPollCycle(), delayMs);
+  /** Demande un nouveau passage de la boucle, sans jamais en lancer une seconde. */
+  private wake(): void {
+    this.wakeRequested = true;
+    this.wakeSleeper?.();
+  }
+
+  private async sleepUntilWoken(delayMs: number): Promise<void> {
+    if (!this.wakeRequested) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, delayMs);
+        this.wakeSleeper = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      this.wakeSleeper = null;
+    }
+    this.wakeRequested = false;
   }
 
   /**
-   * Cycle de polling unitaire exécutant un lot d'événements avec FOR UPDATE SKIP LOCKED.
+   * Boucle unique : elle remplit les places libres (WORKER_CONCURRENCY au maximum), puis attend
+   * la fin d'un envoi, une notification ou l'intervalle de polling.
+   * Une destination lente n'occupe que ses propres places et ne retarde pas les autres.
    */
-  async runPollCycle(): Promise<void> {
-    if (!this.isRunning) return;
-
-    try {
-      const processedCount = await this.processBatch();
-      // Si des événements ont été traités, on enchaîne immédiatement pour vider la file
-      if (processedCount > 0) {
-        this.scheduleNextPoll(0);
-      } else {
-        this.scheduleNextPoll(config.WORKER_POLL_INTERVAL_MS);
+  private async runLoop(): Promise<void> {
+    while (this.isRunning) {
+      const freeSlots = config.WORKER_CONCURRENCY - this.inFlight.size;
+      if (freeSlots > 0) {
+        for (const event of await this.claimEvents(freeSlots)) {
+          const delivery: Promise<void> = this.deliverSingleEvent(event)
+            .catch((err) => {
+              // L'événement reste en PROCESSING : il sera repris par la récupération des orphelins
+              console.error(`[Worker] Erreur inattendue pendant la livraison de ${event.id} :`, err);
+            })
+            .finally(() => {
+              this.inFlight.delete(delivery);
+              this.wake();
+            });
+          this.inFlight.add(delivery);
+        }
       }
-    } catch (err) {
-      console.error('[Worker] Erreur inattendue dans le cycle de distribution :', err);
-      this.scheduleNextPoll(config.WORKER_POLL_INTERVAL_MS * 2);
+      if (this.isRunning) await this.sleepUntilWoken(config.WORKER_POLL_INTERVAL_MS);
     }
   }
 
   /**
-   * Dépile et traite un lot d'événements de manière concurrente.
+   * Réserve jusqu'à `limit` événements échus (FOR UPDATE SKIP LOCKED) en les passant en PROCESSING.
    */
-  async processBatch(): Promise<number> {
-    const client = await pool.connect();
-    let eventsToProcess: LockedEvent[] = [];
-
+  private async claimEvents(limit: number): Promise<LockedEvent[]> {
+    let client: PoolClient | undefined;
     try {
+      client = await getClient();
       await client.query('BEGIN');
 
-      // Récupération proactive des événements orphelins bloqués en 'PROCESSING' depuis plus de 5 minutes (ex: crash brutal d'un conteneur)
+      // Récupération des événements orphelins bloqués en 'PROCESSING' depuis plus de 5 minutes (ex : crash brutal d'un conteneur)
       await client.query(`
         UPDATE events 
         SET status = 'PENDING', updated_at = NOW() 
         WHERE status = 'PROCESSING' AND updated_at < NOW() - INTERVAL '5 minutes'
       `);
 
-      // Sélection concurrente non-bloquante avec SKIP LOCKED
-      const selectSql = `
+      const res = await client.query<LockedEvent>(
+        `
         SELECT ev.id, ev.endpoint_id, ev.event_type, ev.payload, ev.headers,
                ev.attempts_count, ev.max_retries,
                ep.name as endpoint_name, ep.url as endpoint_url,
@@ -152,37 +174,26 @@ export class DeliveryWorker {
         ORDER BY ev.next_retry_at ASC
         LIMIT $1
         FOR UPDATE OF ev SKIP LOCKED
-      `;
+      `,
+        [limit]
+      );
 
-      const res = await client.query<LockedEvent>(selectSql, [config.WORKER_CONCURRENCY]);
-      eventsToProcess = res.rows;
-
-      if (eventsToProcess.length > 0) {
-        // Marque immédiatement les événements sélectionnés comme 'PROCESSING'
-        const ids = eventsToProcess.map((e) => e.id);
+      if (res.rows.length > 0) {
         await client.query(
           `UPDATE events SET status = 'PROCESSING', updated_at = NOW() WHERE id = ANY($1::uuid[])`,
-          [ids]
+          [res.rows.map((e) => e.id)]
         );
       }
 
       await client.query('COMMIT');
+      return res.rows;
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK').catch(() => undefined);
       console.error('[Worker] Erreur lors du verrouillage des événements :', err);
-      return 0;
+      return [];
     } finally {
-      client.release();
+      client?.release();
     }
-
-    if (eventsToProcess.length === 0) {
-      return 0;
-    }
-
-    // Traitement concurrent en parallèle des événements verrouillés
-    await Promise.allSettled(eventsToProcess.map((event) => this.deliverSingleEvent(event)));
-
-    return eventsToProcess.length;
   }
 
   /**
@@ -213,7 +224,6 @@ export class DeliveryWorker {
       await this.recordAttempt({
         eventId,
         endpointId,
-        attemptNumber: event.attempts_count + 1,
         errorMessage: 'Destination désactivée par un opérateur',
         latencyMs: 0,
       });
@@ -235,7 +245,6 @@ export class DeliveryWorker {
     await this.recordAttempt({
       eventId,
       endpointId,
-      attemptNumber: newAttemptsCount,
       responseStatus: dispatchResult.statusCode,
       responseHeaders: dispatchResult.responseHeaders,
       responseSnippet: dispatchResult.responseSnippet,
@@ -311,7 +320,6 @@ export class DeliveryWorker {
   private async recordAttempt(data: {
     eventId: string;
     endpointId: string;
-    attemptNumber: number;
     responseStatus?: number;
     responseHeaders?: Record<string, string>;
     responseSnippet?: string;
@@ -323,13 +331,17 @@ export class DeliveryWorker {
         event_id, endpoint_id, attempt_number, response_status,
         response_headers, response_body_snippet, error_message, latency_ms
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES (
+        $1, $2,
+        -- Numérotation continue : un rejeu remet attempts_count à zéro mais conserve l'historique
+        (SELECT COALESCE(MAX(attempt_number), 0) + 1 FROM delivery_attempts WHERE event_id = $1),
+        $3, $4, $5, $6, $7
+      )
     `;
     try {
       await query(sql, [
         data.eventId,
         data.endpointId,
-        data.attemptNumber,
         data.responseStatus || null,
         JSON.stringify(data.responseHeaders || {}),
         data.responseSnippet || null,

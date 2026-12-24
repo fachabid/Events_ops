@@ -1,23 +1,24 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Cron } from 'croner';
 import { query } from '../../db/client.js';
 import { AuditService } from '../../services/audit.js';
 import { requireSession, requireRole } from '../middleware/auth.js';
+import { nextCronRun } from '../../services/cron.js';
+import { config } from '../../config.js';
 
 const createScheduleSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
-  name: z.string().min(2, 'Le nom doit comporter au moins 2 caractères'),
-  cron_expression: z.string().min(1, 'Expression cron requise'),
-  event_type: z.string().min(1, 'Type d événement requis'),
+  name: z.string().min(2, 'Le nom doit comporter au moins 2 caractères').max(255),
+  cron_expression: z.string().min(1, 'Expression cron requise').max(64),
+  event_type: z.string().min(1, 'Type d événement requis').max(128),
   payload: z.record(z.string(), z.any()).default({}),
   is_active: z.boolean().default(true),
 });
 
 const updateScheduleSchema = z.object({
-  name: z.string().min(2).optional(),
-  cron_expression: z.string().optional(),
-  event_type: z.string().optional(),
+  name: z.string().min(2).max(255).optional(),
+  cron_expression: z.string().min(1).max(64).optional(),
+  event_type: z.string().min(1).max(128).optional(),
   payload: z.record(z.string(), z.any()).optional(),
   is_active: z.boolean().optional(),
 });
@@ -127,8 +128,7 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
     // 1. Validation de l'expression cron avec Croner
     let nextRunDate: Date | null = null;
     try {
-      const cronJob = new Cron(cron_expression);
-      nextRunDate = cronJob.nextRun();
+      nextRunDate = nextCronRun(cron_expression);
       if (!nextRunDate) {
         return reply.status(400).send({
           error: { code: 'INVALID_CRON', message: 'L expression cron ne produit aucune date future valide.' },
@@ -200,12 +200,23 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
       values.push(updates.name);
       fields.push(`name = $${values.length}`);
     }
-    if (updates.cron_expression !== undefined) {
+    // La prochaine échéance est recalculée si la fréquence change, ou à la reprise d'une tâche en pause
+    // (sinon l'échéance passée pendant la pause partirait aussitôt).
+    if (updates.cron_expression !== undefined || updates.is_active === true) {
+      const current = await query<{ cron_expression: string; is_active: boolean; next_run_at: Date }>(
+        'SELECT cron_expression, is_active, next_run_at FROM schedules WHERE id = $1',
+        [id]
+      );
+      if (current.rows.length === 0) {
+        return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Tâche planifiée introuvable.' } });
+      }
+      const { cron_expression: currentCron, is_active: wasActive, next_run_at: currentNextRun } = current.rows[0];
+      const expression = updates.cron_expression ?? currentCron;
       try {
-        const cronJob = new Cron(updates.cron_expression);
-        const nextDate = cronJob.nextRun();
+        const unchanged = wasActive && expression === currentCron;
+        const nextDate = unchanged ? currentNextRun : nextCronRun(expression);
         if (!nextDate) throw new Error('Aucune prochaine date');
-        values.push(updates.cron_expression);
+        values.push(expression);
         fields.push(`cron_expression = $${values.length}`);
         values.push(nextDate);
         fields.push(`next_run_at = $${values.length}`);
@@ -308,14 +319,15 @@ export async function scheduleRoutes(fastify: FastifyInstance) {
     }
 
     const insertEventSql = `
-      INSERT INTO events (endpoint_id, event_type, payload, status, next_retry_at)
-      VALUES ($1, $2, $3, 'PENDING', NOW())
+      INSERT INTO events (endpoint_id, event_type, payload, status, next_retry_at, max_retries)
+      VALUES ($1, $2, $3, 'PENDING', NOW(), $4)
       RETURNING id, status, created_at
     `;
     const eventRes = await query(insertEventSql, [
       schedule.endpoint_id,
       schedule.event_type,
       typeof schedule.payload === 'string' ? schedule.payload : JSON.stringify(schedule.payload || {}),
+      config.DEFAULT_MAX_RETRIES,
     ]);
 
     const createdEvent = eventRes.rows[0];

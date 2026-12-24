@@ -112,7 +112,7 @@ describe('Circuit Breaker State Machine', () => {
       oid: 0,
     });
 
-    mockedQuery.mockResolvedValueOnce({ rows: [], rowCount: 1, command: 'UPDATE', fields: [], oid: 0 });
+    mockedQuery.mockResolvedValueOnce({ rows: [{ state: 'OPEN', consecutive_failures: 5, tripped: true }], rowCount: 1, command: 'UPDATE', fields: [], oid: 0 });
 
     // Avec un seuil de 5, le 5ème échec doit ouvrir le circuit
     const result = await CircuitBreakerService.recordFailure(endpointId, 5, 60000);

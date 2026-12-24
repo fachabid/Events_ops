@@ -42,6 +42,15 @@ services:
       # Derrière un reverse proxy HTTPS de confiance : TRUST_PROXY=true. HTTP direct : le cookie fonctionne tel quel (COOKIE_SECURE=auto).
       TRUST_PROXY: ${TRUST_PROXY:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-1000}
+      DEFAULT_MAX_RETRIES: ${DEFAULT_MAX_RETRIES:-5}
+      CIRCUIT_BREAKER_FAILURE_THRESHOLD: ${CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
+      CIRCUIT_BREAKER_RESET_TIMEOUT_MS: ${CIRCUIT_BREAKER_RESET_TIMEOUT_MS:-60000}
+    # Laisse les envois en cours se terminer (10 s au maximum par envoi) avant l'arrêt
+    stop_grace_period: 30s
     ports:
       - "${EVENTOPS_PORT:-3000}:3000"
     healthcheck:

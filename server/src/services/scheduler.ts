@@ -1,149 +1,110 @@
-import { Cron } from 'croner';
-import { query } from '../db/client.js';
+import { pool } from '../db/client.js';
+import { config } from '../config.js';
+import { nextCronRun } from './cron.js';
 
-interface ActiveSchedule {
+interface DueSchedule {
   id: string;
   endpoint_id: string;
   name: string;
   cron_expression: string;
   event_type: string;
   payload: Record<string, any>;
-  is_active: boolean;
-  next_run_at: Date;
 }
 
-export class CronScheduler {
-  private isRunning: boolean = false;
-  private activeJobs: Map<string, Cron> = new Map();
-  private syncInterval: NodeJS.Timeout | null = null;
+const TICK_MS = 1000;
+const BATCH_SIZE = 50;
 
-  /**
-   * Démarre le planificateur de tâches récurrentes.
-   */
+/**
+ * Planificateur des tâches récurrentes, piloté par la colonne schedules.next_run_at.
+ *
+ * - Une modification (fréquence, contenu, pause) s'applique immédiatement : rien n'est gardé en mémoire.
+ * - Plusieurs instances peuvent tourner : chaque échéance est verrouillée puis avancée dans la même
+ *   transaction que la création de l'événement, elle ne part donc qu'une fois.
+ * - Après un arrêt, une échéance manquée est rattrapée une seule fois, pas une fois par période écoulée.
+ */
+export class CronScheduler {
+  private isRunning = false;
+  private timer: NodeJS.Timeout | null = null;
+  private currentTick: Promise<void> = Promise.resolve();
+
   async start(): Promise<void> {
     if (this.isRunning) return;
     this.isRunning = true;
     console.log('⏰ Planificateur de tâches (Cron Scheduler) démarré.');
-
-    // 1. Chargement initial des schedules actifs
-    await this.refreshJobs();
-
-    // 2. Synchronisation périodique toutes les 30 secondes pour détecter les nouveaux schedules
-    this.syncInterval = setInterval(() => {
-      if (this.isRunning) {
-        this.refreshJobs().catch((err) =>
-          console.error('[Scheduler] Erreur de synchronisation des schedules :', err)
-        );
-      }
-    }, 30000);
+    this.scheduleTick(0);
   }
 
-  /**
-   * Arrête toutes les tâches cron en cours d'exécution.
-   */
   async stop(): Promise<void> {
     this.isRunning = false;
-    if (this.syncInterval) {
-      clearInterval(this.syncInterval);
-      this.syncInterval = null;
-    }
-
-    for (const [id, job] of this.activeJobs.entries()) {
-      job.stop();
-    }
-    this.activeJobs.clear();
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    await this.currentTick;
     console.log('🛑 Planificateur de tâches arrêté.');
   }
 
-  /**
-   * Recharge la liste des schedules actifs depuis PostgreSQL.
-   */
-  async refreshJobs(): Promise<void> {
-    try {
-      const sql = `
-        SELECT id, endpoint_id, name, cron_expression, event_type, payload, is_active, next_run_at
-        FROM schedules
-        WHERE is_active = TRUE
-      `;
-      const res = await query<ActiveSchedule>(sql);
-      const currentIds = new Set<string>();
-
-      for (const schedule of res.rows) {
-        currentIds.add(schedule.id);
-
-        // Si le job est déjà instancié et actif, ne pas le recréer
-        if (this.activeJobs.has(schedule.id)) {
-          continue;
-        }
-
-        try {
-          // Création du déclencheur Croner
-          const job = new Cron(schedule.cron_expression, async () => {
-            await this.triggerSchedule(schedule.id);
-          });
-
-          this.activeJobs.set(schedule.id, job);
-        } catch (err: any) {
-          console.error(
-            `[Scheduler] Erreur d enregistrement pour la tâche ${schedule.name} (${schedule.cron_expression}) :`,
-            err.message
-          );
-        }
-      }
-
-      // Nettoyage des jobs qui ont été désactivés ou supprimés
-      for (const [id, job] of this.activeJobs.entries()) {
-        if (!currentIds.has(id)) {
-          job.stop();
-          this.activeJobs.delete(id);
-        }
-      }
-    } catch (err) {
-      console.error('[Scheduler] Échec de rafraîchissement des tâches cron :', err);
-    }
+  private scheduleTick(delayMs: number): void {
+    if (!this.isRunning) return;
+    this.timer = setTimeout(() => {
+      this.currentTick = this.runDueSchedules()
+        .then(() => undefined)
+        .catch((err) => console.error('[Scheduler] Erreur lors du traitement des échéances :', err))
+        .finally(() => this.scheduleTick(TICK_MS));
+    }, delayMs);
   }
 
   /**
-   * Déclenche une tâche récurrente : injecte un événement dans la file et calcule la date suivante.
+   * Crée un événement pour chaque tâche échue et calcule l'échéance suivante. Retourne le nombre d'événements créés.
    */
-  async triggerSchedule(scheduleId: string): Promise<void> {
+  async runDueSchedules(): Promise<number> {
+    const client = await pool.connect();
     try {
-      const { rows } = await query<ActiveSchedule>(
-        'SELECT * FROM schedules WHERE id = $1 AND is_active = TRUE',
-        [scheduleId]
+      await client.query('BEGIN');
+      const { rows } = await client.query<DueSchedule>(
+        `SELECT id, endpoint_id, name, cron_expression, event_type, payload
+         FROM schedules
+         WHERE is_active = TRUE AND next_run_at <= NOW()
+         ORDER BY next_run_at ASC
+         LIMIT $1
+         FOR UPDATE SKIP LOCKED`,
+        [BATCH_SIZE]
       );
 
-      if (rows.length === 0) return;
-      const schedule = rows[0];
+      let created = 0;
+      for (const schedule of rows) {
+        let nextRunAt: Date | null;
+        try {
+          nextRunAt = nextCronRun(schedule.cron_expression);
+        } catch (err: any) {
+          console.error(`[Scheduler] Tâche « ${schedule.name} » mise en pause, expression invalide (${schedule.cron_expression}) :`, err.message);
+          await client.query('UPDATE schedules SET is_active = FALSE WHERE id = $1', [schedule.id]);
+          continue;
+        }
 
-      // 1. Injection du nouvel événement dans la table events
-      const insertEventSql = `
-        INSERT INTO events (endpoint_id, event_type, payload, status, next_retry_at)
-        VALUES ($1, $2, $3, 'PENDING', NOW())
-        RETURNING id
-      `;
-      const eventRes = await query(insertEventSql, [
-        schedule.endpoint_id,
-        schedule.event_type,
-        JSON.stringify(schedule.payload || {}),
-      ]);
+        const event = await client.query<{ id: string }>(
+          `INSERT INTO events (endpoint_id, event_type, payload, status, next_retry_at, max_retries)
+           VALUES ($1, $2, $3, 'PENDING', NOW(), $4)
+           RETURNING id`,
+          [schedule.endpoint_id, schedule.event_type, JSON.stringify(schedule.payload || {}), config.DEFAULT_MAX_RETRIES]
+        );
+        // Sans échéance suivante, la tâche est terminée : elle passe en pause
+        await client.query(
+          `UPDATE schedules
+           SET last_run_at = NOW(), next_run_at = COALESCE($2, next_run_at), is_active = $3
+           WHERE id = $1`,
+          [schedule.id, nextRunAt, nextRunAt !== null]
+        );
+        // Transactionnel : les workers ne sont réveillés qu'au COMMIT
+        await client.query(`SELECT pg_notify('new_event', $1)`, [event.rows[0].id]);
+        created++;
+      }
 
-      const createdEventId = eventRes.rows[0].id;
-
-      // 2. Calcul de la prochaine date d'exécution
-      const cronJob = new Cron(schedule.cron_expression);
-      const nextRunAt = cronJob.nextRun() || new Date(Date.now() + 3600000);
-
-      // 3. Mise à jour de la table schedules
-      await query(
-        `UPDATE schedules SET last_run_at = NOW(), next_run_at = $2, updated_at = NOW() WHERE id = $1`,
-        [scheduleId, nextRunAt]
-      );
-
-      // 4. Notification pour réveiller immédiatement le delivery worker
-      query(`NOTIFY new_event, '${createdEventId}'`).catch(() => {});
+      await client.query('COMMIT');
+      return created;
     } catch (err) {
-      console.error(`[Scheduler] Erreur lors du déclenchement de la tâche ${scheduleId} :`, err);
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
     }
   }
 }

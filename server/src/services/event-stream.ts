@@ -134,8 +134,17 @@ export class EventStreamService {
    * Écoute en continu les canaux NOTIFY PostgreSQL.
    */
   private static async setupNotificationListener(): Promise<void> {
+    let client: any;
     try {
-      this.listenClient = await getClient();
+      client = await getClient();
+      client.on('error', (err: any) => {
+        if (this.listenClient !== client) return;
+        console.error('[SSE Stream Listen Error] Perte de connexion :', err);
+        this.listenClient = null;
+        client.release(true); // connexion morte : retirée du pool
+        this.retryNotificationListener();
+      });
+      this.listenClient = client;
       await this.listenClient.query('LISTEN attempt_created');
       await this.listenClient.query('LISTEN dlq_event');
       await this.listenClient.query('LISTEN circuit_tripped');
@@ -151,16 +160,20 @@ export class EventStreamService {
           console.error('[SSE Stream] Erreur traitement notification :', err);
         }
       });
-
-      this.listenClient.on('error', (err: any) => {
-        console.error('[SSE Stream Listen Error] Perte de connexion :', err);
-        setTimeout(() => {
-          if (this.isRunning) this.setupNotificationListener();
-        }, 5000);
-      });
     } catch (err) {
       console.error('[SSE Stream] Impossible de configurer le listener Postgres :', err);
+      // Si le gestionnaire d'erreur a déjà rendu la connexion, il a aussi programmé la reconnexion
+      if (client && this.listenClient !== client) return;
+      this.listenClient = null;
+      client?.release(true);
+      this.retryNotificationListener();
     }
+  }
+
+  private static retryNotificationListener(): void {
+    setTimeout(() => {
+      if (this.isRunning && !this.listenClient) void this.setupNotificationListener();
+    }, 5000).unref();
   }
 
   /**

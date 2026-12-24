@@ -2,14 +2,15 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { query } from '../../db/client.js';
 import { AuditService } from '../../services/audit.js';
+import { config } from '../../config.js';
 import { requireApiKeyOrSession, requireSession, requireRole } from '../middleware/auth.js';
 
 const ingestEventSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
-  event_type: z.string().min(1, 'Type d événement requis'),
+  event_type: z.string().min(1, 'Type d événement requis').max(128),
   payload: z.record(z.string(), z.any()),
   headers: z.record(z.string(), z.string()).optional(),
-  idempotency_key: z.string().optional(),
+  idempotency_key: z.string().max(255).optional(),
   scheduled_for: z.string().datetime({ message: 'Date scheduled_for ISO 8601 invalide' }).optional(),
 });
 
@@ -35,6 +36,12 @@ export async function eventRoutes(fastify: FastifyInstance) {
     const idempotencyKey =
       parseResult.data.idempotency_key ||
       (request.headers['idempotency-key'] as string | undefined);
+
+    if (idempotencyKey && idempotencyKey.length > 255) {
+      return reply.status(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'Idempotency-Key : 255 caractères au maximum.' },
+      });
+    }
 
     // 1. Vérification que l'endpoint existe et est actif
     const epRes = await query('SELECT id, is_active FROM endpoints WHERE id = $1', [endpoint_id]);
@@ -76,8 +83,8 @@ export async function eventRoutes(fastify: FastifyInstance) {
     const nextRetryAt = scheduled_for ? new Date(scheduled_for) : new Date();
 
     const insertSql = `
-      INSERT INTO events (endpoint_id, idempotency_key, event_type, payload, headers, status, next_retry_at)
-      VALUES ($1, $2, $3, $4, $5, 'PENDING', $6)
+      INSERT INTO events (endpoint_id, idempotency_key, event_type, payload, headers, status, next_retry_at, max_retries)
+      VALUES ($1, $2, $3, $4, $5, 'PENDING', $6, $7)
       RETURNING id, status, next_retry_at, created_at
     `;
 
@@ -90,6 +97,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
         JSON.stringify(payload),
         JSON.stringify(headers || {}),
         nextRetryAt,
+        config.DEFAULT_MAX_RETRIES,
       ]);
 
       const createdEvent = res.rows[0];
@@ -141,8 +149,8 @@ export async function eventRoutes(fastify: FastifyInstance) {
     };
   }>('/', { preHandler: [requireSession] }, async (request, reply) => {
     const { status, endpoint_id, search } = request.query;
-    const limit = Math.min(request.query.limit || 50, 100);
-    const offset = request.query.offset || 0;
+    const limit = Math.min(Math.max(Number(request.query.limit) || 50, 1), 100);
+    const offset = Math.max(Number(request.query.offset) || 0, 0);
 
     const conditions: string[] = [];
     const params: any[] = [];
@@ -240,14 +248,25 @@ export async function eventRoutes(fastify: FastifyInstance) {
     const res = await query(
       `UPDATE events
        SET status = 'PENDING',
+           attempts_count = 0,
            next_retry_at = NOW(),
            updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND status IN ('DEAD_LETTER', 'FAILED')
        RETURNING id, endpoint_id, status`,
       [id]
     );
 
     if (res.rows.length === 0) {
+      const existing = await query('SELECT status FROM events WHERE id = $1', [id]);
+      if (existing.rows.length > 0) {
+        return reply.status(409).send({
+          error: {
+            code: 'EVENT_NOT_REPLAYABLE',
+            message: 'Seul un événement en échec définitif peut être rejoué.',
+            status: existing.rows[0].status,
+          },
+        });
+      }
       return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Événement introuvable.' } });
     }
 
@@ -274,6 +293,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
     const res = await query(
       `UPDATE events
        SET status = 'PENDING',
+           attempts_count = 0,
            next_retry_at = NOW(),
            updated_at = NOW()
        WHERE status = 'DEAD_LETTER'
