@@ -26,5 +26,5 @@ Le projet est en version 0.x : seule la dernière version publiée reçoit des c
 
 - Servir EventOps en HTTPS derrière un reverse proxy, et activer `TRUST_PROXY=true` derrière ce proxy.
 - Protéger `.env` et sauvegarder la base.
-- Ne jamais exécuter `seed-demo` sur une instance réelle : il efface toutes les données et crée des comptes aux mots de passe publics.
+- Ne jamais exécuter `seed-demo` sur une instance réelle : il efface toutes les données, utilisateurs compris.
 - Garder les dépendances à jour (`npm audit`).
