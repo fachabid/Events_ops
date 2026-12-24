@@ -112,7 +112,7 @@ async function seedDemoData() {
       {
         key: 'crm_partner',
         name: 'Hubspot & Salesforce CRM Sync (Partenaire Externe)',
-        url: 'https://api.partner-crm.external.io/v2/contacts/webhook',
+        url: 'https://api.partner-crm.example/v2/contacts/webhook',
         secret: 'whsec_live_partner_crm_webhook_sec_654',
         isActive: true,
         circuitState: 'HALF_OPEN',
