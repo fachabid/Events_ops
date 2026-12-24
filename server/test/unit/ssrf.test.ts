@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import dns from 'dns/promises';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { isPrivateIp, validateUrlSafety } from '../../src/services/ssrf.js';
 
 describe('SSRF Protection Service', () => {
@@ -85,10 +86,31 @@ describe('SSRF Protection Service', () => {
       expect(res.isSafe).toBe(false);
     });
 
-    it('autorise une URL publique valide', async () => {
-      const res = await validateUrlSafety('https://api.github.com/events');
-      expect(res.isSafe, `${res.reason} (${res.resolvedIps.join(', ')})`).toBe(true);
-      expect(res.resolvedIps.length).toBeGreaterThan(0);
+    describe('résolution DNS (simulée : le résultat ne dépend pas du réseau)', () => {
+      afterEach(() => vi.restoreAllMocks());
+      const resolveTo = (...addresses: string[]) =>
+        vi.spyOn(dns, 'lookup').mockResolvedValue(addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })) as any);
+
+      it('autorise un domaine public et retourne les adresses à épingler', async () => {
+        const lookup = resolveTo('140.82.121.6', '2606:4700:4700::1111');
+        const res = await validateUrlSafety('https://api.example.com/events');
+        expect(res).toEqual({ isSafe: true, resolvedIps: ['140.82.121.6', '2606:4700:4700::1111'] });
+        expect(lookup).toHaveBeenCalledWith('api.example.com', { all: true });
+      });
+
+      it('refuse un domaine dont une seule des adresses est interne', async () => {
+        resolveTo('140.82.121.6', '10.0.0.5');
+        const res = await validateUrlSafety('https://piege.example.com/');
+        expect(res.isSafe).toBe(false);
+        expect(res.reason).toContain('10.0.0.5');
+      });
+
+      it('refuse un domaine introuvable', async () => {
+        vi.spyOn(dns, 'lookup').mockRejectedValue(new Error('ENOTFOUND'));
+        const res = await validateUrlSafety('https://absent.example.com/');
+        expect(res.isSafe).toBe(false);
+        expect(res.reason).toContain('ENOTFOUND');
+      });
     });
   });
 });
