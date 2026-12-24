@@ -28,8 +28,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://eventops:ci_password@localhost:5432/eventops_db
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Installation
         run: |
           ./scripts/init-env.sh > /dev/null
@@ -72,8 +72,8 @@ jobs:
           test "$(count eventops_db)" = "$(count restauration)"
       - name: Données de démonstration
         run: |
-          docker compose exec -T eventops node dist/db/seed-demo.js --erase-all-data
-          docker compose exec -T -e ADMIN_EMAIL=admin@eventops.local -e ADMIN_PASSWORD='AdminEventOps2026!' eventops node --input-type=module - < scripts/smoke-test.mjs
+          docker compose exec -T -e DEMO_PASSWORD=ci-demo-password eventops node dist/db/seed-demo.js --erase-all-data
+          docker compose exec -T -e ADMIN_EMAIL=admin@eventops.local -e ADMIN_PASSWORD=ci-demo-password eventops node --input-type=module - < scripts/smoke-test.mjs
       - name: Journaux
         if: failure()
         run: docker compose logs --no-color

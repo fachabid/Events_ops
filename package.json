@@ -21,6 +21,14 @@
     "mock:receiver": "npm --workspace=server run mock:receiver",
     "seed:demo": "npm --workspace=server run seed:demo"
   },
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.2.0"
+    },
+    "readdir-glob": {
+      "minimatch": "^11.0.22"
+    }
+  },
   "keywords": [
     "webhook",
     "reliability",

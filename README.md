@@ -66,7 +66,7 @@ Pour voir la console remplie (destinations, échecs, circuits ouverts, audit) sa
 docker compose exec eventops node dist/db/seed-demo.js --erase-all-data
 ```
 
-> **Attention.** Cette commande **efface toutes les données** (utilisateurs compris) et crée des comptes dont les mots de passe sont publics (`admin@eventops.local` / `AdminEventOps2026!`). N'exécutez-la que sur une instance de démonstration, jamais exposée sur Internet.
+> **Attention.** Cette commande **efface toutes les données** (utilisateurs compris) et affiche à la fin le mot de passe, généré au hasard, des comptes de démonstration. Elle refuse une base qui contient déjà vos destinations. N'exécutez-la que sur une instance de démonstration, jamais exposée sur Internet.
 
 ## Vos cinq premières minutes
 
@@ -157,6 +157,7 @@ Le moteur sert la console compilée : après une modification de l'interface, la
 
 - **Tests** : `npm test`. Ils utilisent leur propre base (`eventops_test`), créée et migrée automatiquement, jamais votre base de développement.
 - **Données de démonstration** : `npm run seed:demo -- --erase-all-data` (efface la base visée).
+- **Test de charge** : `scripts/load-test.mjs` mesure le débit, les délais, les pertes et les doublons d'une instance de test (réglages en tête du fichier).
 - **Récepteur de test** : `npm run mock:receiver` démarre un serveur sur `http://localhost:4000` avec des routes `/webhook/success`, `/webhook/flaky` (503 deux fois puis 200), `/webhook/rate-limit`, `/webhook/fail` et `/webhook/slow`. Comme EventOps refuse les adresses locales, lancez le moteur avec `SSRF_PROTECTION_ENABLED=false` pour ces essais (jamais en production).
 
 Voir [`ARCHITECTURE.md`](ARCHITECTURE.md) (conception du moteur), [`dashboard/PRODUCT.md`](dashboard/PRODUCT.md) et [`dashboard/DESIGN.md`](dashboard/DESIGN.md) (produit et système visuel de la console).

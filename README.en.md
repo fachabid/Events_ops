@@ -68,7 +68,7 @@ To see the console filled (destinations, failures, open circuits, audit) with no
 docker compose exec eventops node dist/db/seed-demo.js --erase-all-data
 ```
 
-> **Warning.** This command **erases all data** (users included) and creates accounts with public passwords (`admin@eventops.local` / `AdminEventOps2026!`). Only run it on a demo instance that is never exposed to the Internet.
+> **Warning.** This command **erases all data** (users included) and prints the randomly generated password of the demo accounts when it finishes. It refuses a database that already holds your own destinations. Only run it on a demo instance that is never exposed to the Internet.
 
 ## Your first five minutes
 

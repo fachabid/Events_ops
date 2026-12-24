@@ -7,6 +7,8 @@ import { AuthService } from '../services/auth.js';
  * Génère des scénarios réels de production : FinTech, E-Commerce, Notifications, ERP Legacy et Partenaires CRM.
  */
 const CONFIRM_FLAG = '--erase-all-data';
+const NOT_EMPTY_FLAG = '--even-if-not-empty';
+const DEMO_OPERATOR = 'sarah.ops@eventops.local';
 
 async function seedDemoData() {
   // Ce script EFFACE toutes les données (utilisateurs compris) : il exige une confirmation explicite.
@@ -19,10 +21,23 @@ async function seedDemoData() {
     );
     process.exit(1);
   }
-  console.log('🔄 Réinitialisation de la base de données EventOps...');
-
   const client = await pool.connect();
   try {
+    // Une base qui contient des destinations sans venir de la démo est sans doute une vraie instance
+    const { rows } = await client.query(
+      `SELECT (SELECT COUNT(*)::int FROM endpoints) AS endpoints, EXISTS (SELECT 1 FROM users WHERE email = $1) AS is_demo`,
+      [DEMO_OPERATOR],
+    );
+    if (rows[0].endpoints > 0 && !rows[0].is_demo && !process.argv.includes(NOT_EMPTY_FLAG)) {
+      console.error(
+        `⛔ Rien n'a été effacé : cette base contient déjà ${rows[0].endpoints} destination(s) et ne vient pas de la démonstration.\n` +
+          `   Pour l'effacer quand même, ajoutez : ${NOT_EMPTY_FLAG}`,
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log('🔄 Réinitialisation de la base de données EventOps...');
     await client.query('BEGIN');
 
     // 1. Purge propre en cascade de toutes les données opérationnelles
@@ -42,15 +57,15 @@ async function seedDemoData() {
 
     // 2. Création des utilisateurs avec rôles RBAC
     console.log('  -> Création des utilisateurs opérationnels...');
-    const adminPasswordHash = await AuthService.hashPassword('AdminEventOps2026!');
-    const operatorPasswordHash = await AuthService.hashPassword('OperatorOps2026!');
-    const viewerPasswordHash = await AuthService.hashPassword('ViewerOps2026!');
+    // Un mot de passe par exécution : rien d'utilisable n'est publié dans le dépôt
+    const demoPassword = process.env.DEMO_PASSWORD || crypto.randomBytes(12).toString('base64url');
+    const demoPasswordHash = await AuthService.hashPassword(demoPassword);
 
     const adminUserRes = await client.query(
       `INSERT INTO users (email, password_hash, name, role, is_active, last_login_at, created_at)
        VALUES ($1, $2, 'Directeur Technique & SRE', 'ADMIN', true, NOW() - INTERVAL '12 minutes', NOW() - INTERVAL '30 days')
        RETURNING id`,
-      ['admin@eventops.local', adminPasswordHash]
+      ['admin@eventops.local', demoPasswordHash]
     );
     const adminId = adminUserRes.rows[0].id;
 
@@ -58,14 +73,14 @@ async function seedDemoData() {
       `INSERT INTO users (email, password_hash, name, role, is_active, last_login_at, created_at)
        VALUES ($1, $2, 'Sarah Connor (Ops L2)', 'OPERATOR', true, NOW() - INTERVAL '2 hours', NOW() - INTERVAL '15 days')
        RETURNING id`,
-      ['sarah.ops@eventops.local', operatorPasswordHash]
+      [DEMO_OPERATOR, demoPasswordHash]
     );
     const operatorId = opUserRes.rows[0].id;
 
     await client.query(
       `INSERT INTO users (email, password_hash, name, role, is_active, last_login_at, created_at)
        VALUES ($1, $2, 'Marc Lemoine (Auditeur SOC2)', 'VIEWER', true, NOW() - INTERVAL '1 day', NOW() - INTERVAL '7 days')`,
-      ['auditeur@compliance.internal', viewerPasswordHash]
+      ['auditeur@compliance.internal', demoPasswordHash]
     );
 
     // 3. Création des Endpoints & États des Coupe-Circuits
@@ -1109,6 +1124,7 @@ async function seedDemoData() {
     console.log('     * 5 En échec critique consultables dans la DLQ (DEAD_LETTER)');
     console.log(`   - ${eventsToSeed.reduce((acc, ev) => acc + ev.attempts.length, 0)} Tentatives d expédition historisées`);
     console.log('   - 7 Événements de traçabilité dans la piste d audit');
+    console.log(`\nConnexion (mot de passe commun aux trois comptes) : admin@eventops.local / ${demoPassword}`);
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('❌ Erreur lors du peuplement de la base :', err);

@@ -7,10 +7,21 @@ updates:
     groups:
       mineures:
         update-types: [minor, patch]
+    ignore:
+      # Suit la version de Node de .nvmrc et de l'image Docker
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Tailwind 4 demande une migration de la configuration et des styles
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Changer de version majeure de Node se décide avec .nvmrc et "engines"
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
