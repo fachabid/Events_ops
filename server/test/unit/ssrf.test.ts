@@ -87,7 +87,7 @@ describe('SSRF Protection Service', () => {
 
     it('autorise une URL publique valide', async () => {
       const res = await validateUrlSafety('https://api.github.com/events');
-      expect(res.isSafe).toBe(true);
+      expect(res.isSafe, `${res.reason} (${res.resolvedIps.join(', ')})`).toBe(true);
       expect(res.resolvedIps.length).toBeGreaterThan(0);
     });
   });
