@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.1.0 (à publier)
+## 0.1.0 (2026-12-24)
 
 Première version publique.
 
@@ -10,4 +10,6 @@ Première version publique.
 - Limitation des tentatives de connexion, cookie de session adapté au protocole, CORS limité à la même origine en production.
 - Clés d'API à permissions (`events:write`, `events:read`).
 - Plusieurs instances possibles sur une même base, sans envoi cron en double.
-- Mode démonstration (`seed-demo --erase-all-data`).
+- Mode démonstration (`seed-demo --erase-all-data`) : refuse une base qui contient déjà des destinations et génère son mot de passe.
+- Réponse `503` avec `Retry-After` quand la base de données est saturée.
+- Test de bout en bout (`scripts/smoke-test.mjs`) et test de charge (`scripts/load-test.mjs`).
