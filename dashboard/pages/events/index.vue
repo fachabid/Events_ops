@@ -125,8 +125,7 @@
                 </td>
                 <td class="col-end whitespace-nowrap">
                   <div class="grid leading-snug">
-                    <span class="font-mono text-xs text-ink" :title="replaysText(ev) || undefined">{{ Math.min(ev.attempts_count, ev.max_retries) }}/{{ ev.max_retries }}</span>
-                    <span v-if="replaysText(ev)" class="text-xs text-ink-faint">{{ replaysText(ev) }}</span>
+                    <span class="font-mono text-xs text-ink">{{ ev.attempts_count }}/{{ ev.max_retries }}</span>
                     <span v-if="ev.status === 'PENDING' && ev.next_retry_at" class="text-xs text-warn">{{ formatCountdown(ev.next_retry_at) }}</span>
                   </div>
                 </td>
@@ -320,11 +319,6 @@ const confirmGroupReplay = async () => {
 const attemptsDesc = computed(() => [...(detail.value?.attempts ?? [])].sort((a, b) => b.attempt_number - a.attempt_number));
 const payloadText = computed(() => JSON.stringify(detail.value?.event?.payload ?? {}, null, 2));
 const isReplayable = (status: string) => status === 'DEAD_LETTER' || status === 'FAILED';
-// Un rejeu relance des tentatives au-delà du maximum prévu : on affiche le maximum et on explique l'excédent
-const replaysText = (ev: any) => {
-  const extra = ev.attempts_count - ev.max_retries;
-  return extra > 0 ? `+${extra} après rejeu` : '';
-};
 
 const formatCountdown = (isoDate: string) => {
   const diffSec = Math.round((new Date(isoDate).getTime() - Date.now()) / 1000);

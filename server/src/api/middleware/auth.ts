@@ -100,63 +100,76 @@ export async function requireAdmin(request: FastifyRequest, reply: FastifyReply)
   }
 }
 
-/**
- * Middleware pour l'accès Machine-to-Machine des microservices.
- * Accepte les en-têtes Authorization: Bearer <API_KEY> ou X-API-Key: <API_KEY>.
- * 
- * Permet aussi l'accès si une session utilisateur valide est présente (depuis le Dashboard).
- */
-export async function requireApiKeyOrSession(request: FastifyRequest, reply: FastifyReply) {
-  // 1. Vérification si une clé d'API est fournie
-  const authHeader = request.headers['authorization'];
-  const xApiKeyHeader = request.headers['x-api-key'];
+export const API_KEY_PERMISSIONS = ['events:write', 'events:read'] as const;
+export type ApiKeyPermission = (typeof API_KEY_PERMISSIONS)[number];
 
-  let rawKey: string | undefined;
-
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    rawKey = authHeader.substring(7).trim();
-  } else if (typeof xApiKeyHeader === 'string') {
-    rawKey = xApiKeyHeader.trim();
+/** Les permissions sont un tableau JSONB, parfois enregistré sous forme de texte JSON. */
+function parsePermissions(raw: unknown): string[] {
+  try {
+    const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : [];
+  } catch {
+    return [];
   }
+}
 
-  if (rawKey) {
-    const keyHash = AuthService.hashApiKey(rawKey);
-    const sql = `
-      SELECT id, name, permissions, is_active
-      FROM api_keys
-      WHERE key_hash = $1
-    `;
-    const res = await query(sql, [keyHash]);
+/**
+ * Accès par clé d'API (Authorization: Bearer <clé> ou X-API-Key: <clé>) portant la permission demandée,
+ * ou par session de la console avec l'un des rôles autorisés.
+ */
+export function requireApiKeyOrRole(permission: ApiKeyPermission, allowedRoles: AuthenticatedUser['role'][]) {
+  const requireAllowedRole = requireRole(allowedRoles);
 
-    if (res.rows.length === 0 || !res.rows[0].is_active) {
-      return reply.status(401).send({
-        error: { code: 'INVALID_API_KEY', message: "Clé d'API invalide ou révoquée." },
-      });
+  return async function (request: FastifyRequest, reply: FastifyReply) {
+    const authHeader = request.headers['authorization'];
+    const xApiKeyHeader = request.headers['x-api-key'];
+
+    let rawKey: string | undefined;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      rawKey = authHeader.substring(7).trim();
+    } else if (typeof xApiKeyHeader === 'string') {
+      rawKey = xApiKeyHeader.trim();
     }
 
-    // Mise à jour asynchrone de la date de dernière utilisation
-    query('UPDATE api_keys SET last_used_at = NOW() WHERE id = $1', [res.rows[0].id]).catch(
-      (err) => console.error('[ApiKey] Échec update last_used_at:', err)
-    );
+    // 1. Clé d'API fournie : elle doit être active et porter la permission
+    if (rawKey) {
+      const res = await query('SELECT id, name, permissions, is_active FROM api_keys WHERE key_hash = $1', [
+        AuthService.hashApiKey(rawKey),
+      ]);
 
-    request.apiKey = {
-      id: res.rows[0].id,
-      name: res.rows[0].name,
-      permissions: res.rows[0].permissions || ['events:write'],
-    };
-    return;
-  }
+      if (res.rows.length === 0 || !res.rows[0].is_active) {
+        return reply.status(401).send({
+          error: { code: 'INVALID_API_KEY', message: "Clé d'API invalide ou révoquée." },
+        });
+      }
 
-  // 2. Si aucune clé d'API, repli sur la session opérateur du Dashboard
-  if (request.cookies.token) {
-    return requireSession(request, reply);
-  }
+      const permissions = parsePermissions(res.rows[0].permissions);
+      if (!permissions.includes(permission)) {
+        return reply.status(403).send({
+          error: { code: 'INSUFFICIENT_PERMISSION', message: `Cette clé d'API n'a pas la permission « ${permission} ».` },
+        });
+      }
 
-  // 3. Aucune méthode d'authentification fournie
-  return reply.status(401).send({
-    error: {
-      code: 'AUTH_REQUIRED',
-      message: 'Authentification requise : fournissez un en-tête Authorization: Bearer <API_KEY> ou connectez-vous au dashboard.',
-    },
-  });
+      // Mise à jour asynchrone de la date de dernière utilisation
+      query('UPDATE api_keys SET last_used_at = NOW() WHERE id = $1', [res.rows[0].id]).catch((err) =>
+        console.error('[ApiKey] Échec update last_used_at:', err)
+      );
+
+      request.apiKey = { id: res.rows[0].id, name: res.rows[0].name, permissions };
+      return;
+    }
+
+    // 2. Sinon, session de la console
+    if (request.cookies.token) {
+      return requireAllowedRole(request, reply);
+    }
+
+    // 3. Aucune méthode d'authentification fournie
+    return reply.status(401).send({
+      error: {
+        code: 'AUTH_REQUIRED',
+        message: "Authentification requise : fournissez un en-tête Authorization: Bearer <clé d'API> ou connectez-vous à la console.",
+      },
+    });
+  };
 }

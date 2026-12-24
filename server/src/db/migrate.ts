@@ -7,7 +7,21 @@ import { pool, query } from './client.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const MIGRATION_LOCK_ID = 3000_0001;
+
+/** Applique les migrations, une instance à la fois quand plusieurs moteurs démarrent ensemble. */
 async function runMigrations() {
+  const lock = await pool.connect();
+  try {
+    await lock.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_ID]);
+    await applyMigrations();
+  } finally {
+    await lock.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_ID]).catch(() => undefined);
+    lock.release();
+  }
+}
+
+async function applyMigrations() {
   console.log('[Migration] Vérification et application des migrations SQL...');
 
   // Création de la table de suivi des migrations si elle n'existe pas

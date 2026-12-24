@@ -90,9 +90,9 @@
                   <span v-if="ep.circuit_state !== 'CLOSED'">· {{ circuitStateInfo(ep.circuit_state).label.toLowerCase() }}</span>
                 </template>
                 <template v-else-if="ep.consecutive_failures > 0">
-                  <span :class="ep.consecutive_failures >= FAILURE_THRESHOLD ? 'text-danger' : 'text-warn'">{{ plural(ep.consecutive_failures, 'échec consécutif', 'échecs consécutifs') }}</span>
+                  <span :class="ep.consecutive_failures >= failureThreshold ? 'text-danger' : 'text-warn'">{{ plural(ep.consecutive_failures, 'échec consécutif', 'échecs consécutifs') }}</span>
                   <span class="inline-flex gap-[3px]" aria-hidden="true">
-                    <i v-for="seg in FAILURE_THRESHOLD" :key="seg" class="h-1 w-2.5 rounded-[1px]" :class="seg <= ep.consecutive_failures ? (ep.consecutive_failures >= FAILURE_THRESHOLD ? 'bg-danger' : 'bg-warn') : 'bg-line-strong'"></i>
+                    <i v-for="seg in failureThreshold" :key="seg" class="h-1 w-2.5 rounded-[1px]" :class="seg <= ep.consecutive_failures ? (ep.consecutive_failures >= failureThreshold ? 'bg-danger' : 'bg-warn') : 'bg-line-strong'"></i>
                   </span>
                 </template>
                 <span v-else>Aucun échec récent</span>
@@ -144,9 +144,10 @@
         <AppTabs v-model="detailTab" id-prefix="endpoint" label="Détails de la destination" :items="[{ value: 'signature', label: 'Signature' }, { value: 'circuit', label: 'Circuit' }, { value: 'code', label: 'Code' }]" />
 
         <div v-if="detailTab === 'signature'" id="endpoint-panel-signature" role="tabpanel" aria-labelledby="endpoint-tab-signature" class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-          <SecretField :key="selected.id" label="Secret de signature" :value="selected.secret" hint="À garder confidentiel." />
+          <SecretField v-if="selected.secret" :key="selected.id" label="Secret de signature" :value="selected.secret" hint="À garder confidentiel." />
+          <p v-else class="text-ui text-ink-muted">Le secret de signature n'est visible que par les administrateurs et les opérateurs.</p>
           <p class="text-ui text-ink-muted">
-            Chaque requête porte l'en-tête <code class="font-mono text-xs text-ink">X-Webhook-Signature</code>, un HMAC-SHA256 du contenu calculé avec ce secret.
+            Chaque requête porte l'en-tête <code class="font-mono text-xs text-ink">X-Webhook-Signature</code>, un HMAC-SHA256 de l'horodatage et du corps, calculé avec le secret.
             Recalculez-le côté récepteur pour vérifier l'origine du message.
           </p>
         </div>
@@ -156,7 +157,7 @@
             <dt class="text-xs text-ink-faint">État</dt>
             <dd><StatusDot :tone="circuitStateInfo(selected.circuit_state).tone" :label="circuitStateInfo(selected.circuit_state).label" /></dd>
             <dt class="text-xs text-ink-faint">Échecs</dt>
-            <dd class="tabular-nums text-ink">{{ selected.consecutive_failures }} sur {{ FAILURE_THRESHOLD }} avant ouverture</dd>
+            <dd class="tabular-nums text-ink">{{ selected.consecutive_failures }} sur {{ failureThreshold }} avant ouverture</dd>
           </dl>
           <p class="text-ui text-ink-muted">{{ circuitStateInfo(selected.circuit_state).description }}</p>
           <AppButton v-if="canOperate && selected.circuit_state !== 'CLOSED'" variant="primary" class="self-start" :loading="resettingId === selected.id" @click="handleResetCircuit(selected.id)">Rétablir le circuit</AppButton>
@@ -240,7 +241,7 @@ const { copy } = useCopy();
 
 const limit = 20;
 // Seuil d'ouverture du circuit (CIRCUIT_BREAKER_FAILURE_THRESHOLD côté serveur, 5 par défaut)
-const FAILURE_THRESHOLD = 5;
+const failureThreshold = ref(5);
 
 // Filtres reflétés dans l'URL : /endpoints?search=…&circuit_state=OPEN&is_active=false&page=2&id=…
 const { state, write, reset } = useUrlState({ search: '', circuit_state: '', is_active: '', page: '1', id: '' }, () => {
@@ -308,6 +309,7 @@ const fetchEndpoints = async () => {
     endpoints.value = res.endpoints || [];
     total.value = res.total ?? endpoints.value.length;
     if (res.stats) stats.value = res.stats;
+    if (res.circuit_failure_threshold) failureThreshold.value = res.circuit_failure_threshold;
     loadError.value = false;
     // Garde le panneau de détail à jour après une action
     if (selected.value) {
@@ -531,63 +533,7 @@ const handleCreateEndpoint = async () => {
 };
 
 // ---- Exemples de code (vérification de la signature côté récepteur)
-const codeSnippet = computed(() => {
-  const sec = selected.value?.secret || 'whsec_votre_secret';
-  switch (codeLang.value) {
-    case 'python':
-      return `import hmac
-import hashlib
-
-def verify_eventops_signature(raw_payload: bytes, signature_header: str, secret: str = "${sec}") -> bool:
-    """Vérifie l'authenticité de l'en-tête X-Webhook-Signature d'EventOps."""
-    expected = hmac.new(secret.encode('utf-8'), raw_payload, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(signature_header, expected)`;
-
-    case 'php':
-      return `<?php
-function verifyEventOpsSignature($rawPayload, $signatureHeader, $secret = '${sec}') {
-    $expected = hash_hmac('sha256', $rawPayload, $secret);
-    return hash_equals($signatureHeader, $expected);
-}`;
-
-    case 'go':
-      return `package main
-
-import (
-    "crypto/hmac"
-    "crypto/sha256"
-    "encoding/hex"
-)
-
-func VerifyEventOpsSignature(rawPayload []byte, signatureHeader, secret string) bool {
-    mac := hmac.New(sha256.New, []byte(secret))
-    mac.Write(rawPayload)
-    expected := hex.EncodeToString(mac.Sum(nil))
-    return hmac.Equal([]byte(signatureHeader), []byte(expected))
-}`;
-
-    case 'node':
-    default:
-      return `const crypto = require('crypto');
-
-function verifyEventOpsSignature(rawPayload, signatureHeader, secret = '${sec}') {
-  const expected = crypto
-    .createHmac('sha256', secret)
-    .update(rawPayload, 'utf8')
-    .digest('hex');
-
-  const sigBuffer = Buffer.from(signatureHeader || '', 'utf8');
-  const expBuffer = Buffer.from(expected, 'utf8');
-
-  // timingSafeEqual exige des tampons de taille strictement identique
-  if (sigBuffer.length !== expBuffer.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(sigBuffer, expBuffer);
-}`;
-  }
-});
+const codeSnippet = computed(() => SIGNATURE_SNIPPETS[codeLang.value as SnippetLang] ?? SIGNATURE_SNIPPETS.node);
 
 onMounted(async () => {
   await fetchEndpoints();

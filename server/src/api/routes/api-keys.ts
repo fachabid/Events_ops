@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { query } from '../../db/client.js';
 import { AuthService } from '../../services/auth.js';
 import { AuditService } from '../../services/audit.js';
-import { requireSession } from '../middleware/auth.js';
+import { requireSession, API_KEY_PERMISSIONS } from '../middleware/auth.js';
 
 const createApiKeySchema = z.object({
-  name: z.string().min(2, 'Le nom de la clé doit comporter au moins 2 caractères'),
-  permissions: z.array(z.string()).default(['events:write']),
+  name: z.string().min(2, 'Le nom de la clé doit comporter au moins 2 caractères').max(255),
+  permissions: z.array(z.enum(API_KEY_PERMISSIONS)).min(1, 'Choisissez au moins une permission').default(['events:write']),
 });
 
 export async function apiKeyRoutes(fastify: FastifyInstance) {

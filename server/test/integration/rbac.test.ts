@@ -206,4 +206,74 @@ describe('RBAC Route Restrictions & Privilege Separation', () => {
       expect(res.statusCode).toBe(403);
     });
   });
+
+  describe("Secrets et permissions des clés d'API", () => {
+    let adminCookie: string;
+    const keyIds: string[] = [];
+
+    beforeAll(async () => {
+      const admin = (await query(`SELECT id, email FROM users WHERE role = 'ADMIN' LIMIT 1`)).rows[0];
+      adminCookie = `token=${app.jwt.sign({ id: admin.id, email: admin.email, role: 'ADMIN' })}`;
+    });
+
+    afterAll(async () => {
+      await query('DELETE FROM api_keys WHERE id = ANY($1::uuid[])', [keyIds]);
+    });
+
+    const createKey = async (permissions: string[]): Promise<string> => {
+      const res = await app.inject({ method: 'POST', url: '/api/v1/api-keys', headers: { cookie: adminCookie }, payload: { name: 'Test permissions', permissions } });
+      expect(res.statusCode).toBe(201);
+      keyIds.push(res.json().api_key.id);
+      return res.json().raw_key;
+    };
+    const send = (headers: Record<string, string>) =>
+      app.inject({ method: 'POST', url: '/api/v1/events', headers, payload: { endpoint_id: dummyEndpointId, event_type: 'test.rbac', payload: {} } });
+
+    it('ne transmet le secret de signature qu’aux administrateurs et opérateurs', async () => {
+      for (const url of [`/api/v1/endpoints/${dummyEndpointId}`, '/api/v1/endpoints?all=true']) {
+        const asViewer = await app.inject({ method: 'GET', url, headers: { cookie: viewerCookie } });
+        expect(asViewer.statusCode).toBe(200);
+        expect(asViewer.body).not.toContain('whsec_');
+        const asAdmin = await app.inject({ method: 'GET', url, headers: { cookie: adminCookie } });
+        expect(asAdmin.body).toContain('whsec_rbactestsecret12345678');
+      }
+    });
+
+    it("n'écrit jamais un nouveau secret dans le journal d'audit", async () => {
+      const secret = 'whsec_nouveau_secret_confidentiel';
+      const res = await app.inject({ method: 'PATCH', url: `/api/v1/endpoints/${dummyEndpointId}`, headers: { cookie: adminCookie }, payload: { secret } });
+      expect(res.statusCode).toBe(200);
+      const { rows } = await query(`SELECT details FROM audit_logs WHERE target_id = $1 AND action = 'ENDPOINT_UPDATED' ORDER BY created_at DESC LIMIT 1`, [dummyEndpointId]);
+      expect(rows[0].details).toEqual({ secret_changed: true });
+    });
+
+    it('applique les permissions des clés', async () => {
+      const readKey = { 'x-api-key': await createKey(['events:read']) };
+      const writeKey = { 'x-api-key': await createKey(['events:write']) };
+
+      expect((await send(readKey)).statusCode).toBe(403);
+      expect((await send(writeKey)).statusCode).toBe(202);
+      for (const url of ['/api/v1/events', '/api/v1/stats/overview']) {
+        expect((await app.inject({ method: 'GET', url, headers: readKey })).statusCode).toBe(200);
+        expect((await app.inject({ method: 'GET', url, headers: writeKey })).statusCode).toBe(403);
+      }
+      const unknown = await app.inject({ method: 'POST', url: '/api/v1/api-keys', headers: { cookie: adminCookie }, payload: { name: 'Clé', permissions: ['tout'] } });
+      expect(unknown.statusCode).toBe(400);
+    });
+
+    it('un lecteur ne peut pas envoyer d’événement', async () => {
+      expect((await send({ cookie: viewerCookie })).statusCode).toBe(403);
+    });
+
+    it('répond 400 à un identifiant ou un contenu mal formé, sans détail interne', async () => {
+      const badId = await app.inject({ method: 'GET', url: '/api/v1/events/pas-un-uuid', headers: { cookie: adminCookie } });
+      expect(badId.statusCode).toBe(400);
+      expect(badId.json().error).toEqual({ code: 'INVALID_PARAMETER', message: 'Paramètre invalide.' });
+      const nul = await app.inject({
+        method: 'POST', url: '/api/v1/events', headers: { cookie: adminCookie },
+        payload: { endpoint_id: dummyEndpointId, event_type: 'test.nul', payload: { texte: String.fromCharCode(0) } },
+      });
+      expect(nul.statusCode).toBe(400);
+    });
+  });
 });

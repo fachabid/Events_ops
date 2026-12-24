@@ -1,6 +1,8 @@
 import { FastifyInstance } from 'fastify';
 import { query } from '../../db/client.js';
-import { requireSession } from '../middleware/auth.js';
+import { requireApiKeyOrRole } from '../middleware/auth.js';
+
+const requireStatsRead = requireApiKeyOrRole('events:read', ['ADMIN', 'OPERATOR', 'VIEWER']);
 
 export async function statsRoutes(fastify: FastifyInstance): Promise<void> {
   const getStatsHandler = async (_request: any, reply: any) => {
@@ -94,7 +96,7 @@ export async function statsRoutes(fastify: FastifyInstance): Promise<void> {
   /**
    * Routes de télémétrie et métriques KPIs (supporte /overview, /dashboard et /).
    */
-  fastify.get('/overview', { preHandler: [requireSession] }, getStatsHandler);
-  fastify.get('/dashboard', { preHandler: [requireSession] }, getStatsHandler);
-  fastify.get('/', { preHandler: [requireSession] }, getStatsHandler);
+  fastify.get('/overview', { preHandler: [requireStatsRead] }, getStatsHandler);
+  fastify.get('/dashboard', { preHandler: [requireStatsRead] }, getStatsHandler);
+  fastify.get('/', { preHandler: [requireStatsRead] }, getStatsHandler);
 }

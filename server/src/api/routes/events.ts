@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query } from '../../db/client.js';
 import { AuditService } from '../../services/audit.js';
 import { config } from '../../config.js';
-import { requireApiKeyOrSession, requireSession, requireRole } from '../middleware/auth.js';
+import { requireApiKeyOrRole, requireRole } from '../middleware/auth.js';
 
 const ingestEventSchema = z.object({
   endpoint_id: z.string().uuid('ID de destination invalide (UUID requis)'),
@@ -14,6 +14,9 @@ const ingestEventSchema = z.object({
   scheduled_for: z.string().datetime({ message: 'Date scheduled_for ISO 8601 invalide' }).optional(),
 });
 
+const requireEventsRead = requireApiKeyOrRole('events:read', ['ADMIN', 'OPERATOR', 'VIEWER']);
+const requireEventsWrite = requireApiKeyOrRole('events:write', ['ADMIN', 'OPERATOR']);
+
 export async function eventRoutes(fastify: FastifyInstance) {
   /**
    * POST /api/v1/events
@@ -22,7 +25,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
    * 
    * Gère l'idempotence et les envois différés (scheduled_for).
    */
-  fastify.post('/', { preHandler: [requireApiKeyOrSession] }, async (request: FastifyRequest, reply: FastifyReply) => {
+  fastify.post('/', { preHandler: [requireEventsWrite] }, async (request: FastifyRequest, reply: FastifyReply) => {
     const parseResult = ingestEventSchema.safeParse(request.body);
     if (!parseResult.success) {
       return reply.status(400).send({
@@ -131,6 +134,12 @@ export async function eventRoutes(fastify: FastifyInstance) {
           });
         }
       }
+      // JSONB n'accepte pas le caractère nul (\\u0000)
+      if (insertErr.code === '22P05') {
+        return reply.status(400).send({
+          error: { code: 'VALIDATION_ERROR', message: 'Le contenu contient un caractère nul (\\u0000), non pris en charge.' },
+        });
+      }
       throw insertErr;
     }
   });
@@ -147,7 +156,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
       offset?: number;
       search?: string;
     };
-  }>('/', { preHandler: [requireSession] }, async (request, reply) => {
+  }>('/', { preHandler: [requireEventsRead] }, async (request, reply) => {
     const { status, endpoint_id, search } = request.query;
     const limit = Math.min(Math.max(Number(request.query.limit) || 50, 1), 100);
     const offset = Math.max(Number(request.query.offset) || 0, 0);
@@ -206,7 +215,7 @@ export async function eventRoutes(fastify: FastifyInstance) {
    * GET /api/v1/events/:id
    * Détail d'un événement avec son payload JSON et l'historique complet de ses tentatives.
    */
-  fastify.get<{ Params: { id: string } }>('/:id', { preHandler: [requireSession] }, async (request, reply) => {
+  fastify.get<{ Params: { id: string } }>('/:id', { preHandler: [requireEventsRead] }, async (request, reply) => {
     const { id } = request.params;
 
     const eventSql = `

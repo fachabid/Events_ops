@@ -9,18 +9,25 @@ import { requireSession, requireRole } from '../middleware/auth.js';
 import { config } from '../../config.js';
 
 const createEndpointSchema = z.object({
-  name: z.string().min(2, 'Le nom doit comporter au moins 2 caractères'),
+  name: z.string().min(2, 'Le nom doit comporter au moins 2 caractères').max(255),
   url: z.string().url('URL de destination invalide'),
-  secret: z.string().min(16, 'Le secret doit comporter au moins 16 caractères').optional(),
+  secret: z.string().min(16, 'Le secret doit comporter au moins 16 caractères').max(255).optional(),
   is_active: z.boolean().default(true),
 });
 
 const updateEndpointSchema = z.object({
-  name: z.string().min(2).optional(),
+  name: z.string().min(2).max(255).optional(),
   url: z.string().url().optional(),
-  secret: z.string().min(16).optional(),
+  secret: z.string().min(16).max(255).optional(),
   is_active: z.boolean().optional(),
 });
+
+/** Le secret de signature permet de forger des webhooks : il n'est pas transmis au rôle lecteur. */
+function visibleTo<T extends { secret?: string }>(request: FastifyRequest, endpoint: T): T | Omit<T, 'secret'> {
+  if (request.user?.role !== 'VIEWER') return endpoint;
+  const { secret: _secret, ...rest } = endpoint;
+  return rest;
+}
 
 export async function endpointRoutes(fastify: FastifyInstance) {
   // Les routes endpoints sont réservées aux opérateurs authentifiés
@@ -113,7 +120,8 @@ export async function endpointRoutes(fastify: FastifyInstance) {
     const { rows } = await query(querySql, values);
 
     return reply.send({
-      endpoints: rows,
+      endpoints: rows.map((row) => visibleTo(request, row)),
+      circuit_failure_threshold: config.CIRCUIT_BREAKER_FAILURE_THRESHOLD,
       total,
       limit: limitNum ?? total,
       offset: offsetNum,
@@ -204,7 +212,7 @@ export async function endpointRoutes(fastify: FastifyInstance) {
       return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Destination introuvable.' } });
     }
 
-    return reply.send({ endpoint: res.rows[0] });
+    return reply.send({ endpoint: visibleTo(request, res.rows[0]) });
   });
 
   /**
@@ -272,12 +280,16 @@ export async function endpointRoutes(fastify: FastifyInstance) {
       return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Destination introuvable.' } });
     }
 
+    // Le journal indique que le secret a changé, jamais sa valeur
+    const { secret: newSecret, ...auditDetails }: Record<string, unknown> = updates;
+    if (newSecret !== undefined) auditDetails.secret_changed = true;
+
     await AuditService.log({
       userId: request.user?.id,
       action: 'ENDPOINT_UPDATED',
       targetType: 'endpoint',
       targetId: id,
-      details: updates,
+      details: auditDetails,
       ipAddress: request.ip,
       userAgent: request.headers['user-agent'] || null,
     });

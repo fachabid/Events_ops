@@ -36,6 +36,19 @@ describe('SSRF Protection Service', () => {
       expect(isPrivateIp('::ffff:169.254.169.254')).toBe(true);
     });
 
+    it('bloque les plages internes et spéciales souvent oubliées', () => {
+      for (const ip of ['100.64.0.1', '100.100.100.200', '198.18.0.1', '192.0.0.192', '203.0.113.5']) expect(isPrivateIp(ip), ip).toBe(true);
+    });
+
+    it('bloque les IPv4 internes encapsulées dans une IPv6, quelle que soit leur écriture', () => {
+      for (const ip of ['::ffff:7f00:1', '::FFFF:A9FE:A9FE', '0:0:0:0:0:ffff:10.0.0.1', '64:ff9b::a9fe:a9fe', '64:ff9b::10.0.0.1', '2002:7f00:1::', '::127.0.0.1'])
+        expect(isPrivateIp(ip), ip).toBe(true);
+    });
+
+    it('autorise les IPv6 publiques et les IPv4 publiques encapsulées', () => {
+      for (const ip of ['2606:4700:4700::1111', '2001:4860:4860::8888', '::ffff:8.8.8.8', '64:ff9b::808:808']) expect(isPrivateIp(ip), ip).toBe(false);
+    });
+
     it('autorise les adresses IPv4 publiques', () => {
       expect(isPrivateIp('8.8.8.8')).toBe(false);
       expect(isPrivateIp('1.1.1.1')).toBe(false);
@@ -60,6 +73,11 @@ describe('SSRF Protection Service', () => {
       const res = await validateUrlSafety('http://192.168.1.50/api');
       expect(res.isSafe).toBe(false);
       expect(res.reason).toContain('privée ou locale interdite');
+    });
+
+    it('traite les IPv6 littérales', async () => {
+      expect((await validateUrlSafety('http://[::1]:8080/')).reason).toContain('privée ou locale interdite');
+      expect((await validateUrlSafety('http://[2606:4700:4700::1111]/')).isSafe).toBe(true);
     });
 
     it('rejette une IP de métadonnées Cloud', async () => {

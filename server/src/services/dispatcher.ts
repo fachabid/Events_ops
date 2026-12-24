@@ -22,6 +22,25 @@ export interface DispatchResult {
   error?: string;
 }
 
+/** En-têtes réservés au moteur : un appelant ne peut ni remplacer la signature ni casser le cadrage HTTP. */
+const RESERVED_HEADER = /^(x-webhook-.*|content-type|content-length|transfer-encoding|connection|keep-alive|upgrade|expect|te|trailer|host)$/;
+
+const SNIPPET_MAX_CHARS = 2000;
+const SNIPPET_MAX_BYTES = SNIPPET_MAX_CHARS * 4;
+
+/** Lit au plus le début de la réponse : un récepteur ne peut pas saturer la mémoire du moteur. */
+async function readSnippet(body: AsyncIterable<Buffer>): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of body) {
+    chunks.push(chunk);
+    size += chunk.length;
+    if (size >= SNIPPET_MAX_BYTES) break; // interrompt aussi le téléchargement
+  }
+  // PostgreSQL refuse le caractère nul dans une colonne TEXT
+  return Buffer.concat(chunks).subarray(0, SNIPPET_MAX_BYTES).toString('utf8').replaceAll('\u0000', '').slice(0, SNIPPET_MAX_CHARS);
+}
+
 /**
  * Expédie un webhook de manière sécurisée avec signature HMAC-SHA256,
  * protection anti-SSRF avec socket-level IP binding (anti-DNS Rebinding) et timeouts stricts.
@@ -64,14 +83,17 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
   const rawBody = JSON.stringify(options.payload);
 
   // 3. Préparation des en-têtes de sécurité et de traçabilité
-  const requestHeaders: Record<string, string> = {
+  const requestHeaders: Record<string, string> = { 'user-agent': 'EventOps-Webhook-Engine/0.1.0' };
+  for (const [name, value] of Object.entries(options.headers || {})) {
+    const key = name.toLowerCase();
+    if (!RESERVED_HEADER.test(key)) requestHeaders[key] = value;
+  }
+  Object.assign(requestHeaders, {
     'content-type': 'application/json',
-    'user-agent': 'EventOps-Webhook-Engine/0.1.0',
     'x-webhook-id': options.eventId,
     'x-webhook-timestamp': timestamp.toString(),
     'x-webhook-signature': signatureData.headerValue,
-    ...(options.headers || {}),
-  };
+  });
 
   try {
     const response = await undiciRequest(options.url, {
@@ -88,11 +110,9 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
     const latencyMs = Math.round(performance.now() - startTime);
     const statusCode = response.statusCode;
 
-    // Récupération d'un extrait du corps de réponse (limité à 2000 caractères)
     let responseSnippet: string | undefined;
     try {
-      const responseText = await response.body.text();
-      responseSnippet = responseText.slice(0, 2000);
+      responseSnippet = await readSnippet(response.body);
     } catch {
       responseSnippet = '<Impossible de lire le corps de réponse>';
     }
@@ -120,5 +140,8 @@ export async function dispatchWebhook(options: DispatchOptions): Promise<Dispatc
       latencyMs,
       error: err.message || 'Erreur réseau inconnue lors de l expédition',
     };
+  } finally {
+    // L'agent est propre à cet envoi (IP épinglée) : on libère sa connexion
+    void customDispatcher?.destroy().catch(() => undefined);
   }
 }

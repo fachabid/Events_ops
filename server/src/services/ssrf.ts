@@ -1,90 +1,65 @@
 import dns from 'dns/promises';
 import net from 'net';
 
-/**
- * Plages d'adresses IP privées et réservées (IPv4 et IPv6)
- * Couvre RFC 1918, RFC 3927 (Link-Local / Metadata Cloud AWS/GCP/Azure),
- * Loopback, Multicast et adresses IPv4 mappées en IPv6.
- */
-
-// Convertit une IPv4 en entier 32-bit pour vérification CIDR ultra-rapide
-function ipv4ToInt(ip: string): number {
-  return ip
-    .split('.')
-    .reduce((acc, octet) => ((acc << 8) + parseInt(octet, 10)) >>> 0, 0);
+/** Plages IPv4 non joignables publiquement (registre IANA des adresses à usage spécial). */
+const BLOCKED_IPV4 = new net.BlockList();
+for (const [base, bits] of [
+  ['0.0.0.0', 8], // « ce réseau »
+  ['10.0.0.0', 8], // RFC 1918
+  ['100.64.0.0', 10], // CGNAT, réseaux internes de fournisseurs cloud (dont des métadonnées)
+  ['127.0.0.0', 8], // boucle locale
+  ['169.254.0.0', 16], // lien local, métadonnées AWS/GCP/Azure
+  ['172.16.0.0', 12], // RFC 1918
+  ['192.0.0.0', 24], // affectations IETF
+  ['192.0.2.0', 24], // documentation
+  ['192.88.99.0', 24], // relais 6to4
+  ['192.168.0.0', 16], // RFC 1918
+  ['198.18.0.0', 15], // bancs de test
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
+  ['224.0.0.0', 4], // multicast
+  ['240.0.0.0', 4], // réservé et broadcast
+] as const) {
+  BLOCKED_IPV4.addSubnet(base, bits, 'ipv4');
 }
 
-function inIpv4Range(ipInt: number, rangeBase: string, maskBits: number): boolean {
-  const baseInt = ipv4ToInt(rangeBase);
-  const mask = maskBits === 0 ? 0 : (~0 << (32 - maskBits)) >>> 0;
-  return (ipInt & mask) === (baseInt & mask);
+/** En IPv6, seul l'espace public (2000::/3) est accepté, moins les plages spéciales qu'il contient. */
+const PUBLIC_IPV6 = new net.BlockList();
+PUBLIC_IPV6.addSubnet('2000::', 3, 'ipv6');
+const BLOCKED_IPV6 = new net.BlockList();
+for (const [base, bits] of [
+  ['2001::', 23], // affectations IETF, dont Teredo
+  ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4 : encapsule une IPv4 arbitraire
+  ['3fff::', 20], // documentation
+] as const) {
+  BLOCKED_IPV6.addSubnet(base, bits, 'ipv6');
+}
+
+/**
+ * Extrait l'IPv4 portée par une IPv6 mappée (::ffff:0:0/96) ou NAT64 (64:ff9b::/96),
+ * quelle que soit son écriture (::ffff:10.0.0.1 ou ::ffff:a00:1).
+ */
+function embeddedIpv4(ip: string): string | null {
+  const canonical = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  const match = /^(?:::ffff:|64:ff9b::)(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/.exec(canonical);
+  if (!match) return null;
+  const high = parseInt(match[1] ?? '0', 16);
+  const low = parseInt(match[2], 16);
+  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
 }
 
 /**
  * Vérifie si une adresse IP (IPv4 ou IPv6) est privée, interne ou réservée.
  */
 export function isPrivateIp(ip: string): boolean {
-  // Normalisation IPv6 : détection des IPv4 mappées (ex: ::ffff:192.168.1.1 ou ::ffff:7f00:1)
-  if (ip.startsWith('::ffff:')) {
-    const rawIpv4 = ip.substring(7);
-    if (net.isIPv4(rawIpv4)) {
-      return isPrivateIp(rawIpv4);
-    }
+  if (net.isIPv4(ip)) return BLOCKED_IPV4.check(ip, 'ipv4');
+  if (net.isIPv6(ip) && !ip.includes('%')) {
+    const ipv4 = embeddedIpv4(ip);
+    if (ipv4) return isPrivateIp(ipv4);
+    return !PUBLIC_IPV6.check(ip, 'ipv6') || BLOCKED_IPV6.check(ip, 'ipv6');
   }
-
-  // 1. Analyse IPv4
-  if (net.isIPv4(ip)) {
-    const ipInt = ipv4ToInt(ip);
-
-    // Loopback (127.0.0.0/8)
-    if (inIpv4Range(ipInt, '127.0.0.0', 8)) return true;
-
-    // RFC 1918 : 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
-    if (inIpv4Range(ipInt, '10.0.0.0', 8)) return true;
-    if (inIpv4Range(ipInt, '172.16.0.0', 12)) return true;
-    if (inIpv4Range(ipInt, '192.168.0.0', 16)) return true;
-
-    // Link-Local / Metadata Cloud (169.254.0.0/16 - Crucial contre AWS/GCP/Azure Metadata theft)
-    if (inIpv4Range(ipInt, '169.254.0.0', 16)) return true;
-
-    // "This network" (0.0.0.0/8) et Broadcast (255.255.255.255/32)
-    if (inIpv4Range(ipInt, '0.0.0.0', 8)) return true;
-    if (ip === '255.255.255.255') return true;
-
-    // Multicast & Réservé (224.0.0.0/4, 240.0.0.0/4)
-    if (inIpv4Range(ipInt, '224.0.0.0', 4)) return true;
-    if (inIpv4Range(ipInt, '240.0.0.0', 4)) return true;
-
-    return false;
-  }
-
-  // 2. Analyse IPv6
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-
-    // Loopback IPv6 (::1) & Non spécifié (::)
-    if (lower === '::1' || lower === '::') return true;
-
-    // Unique Local Addresses (fc00::/7 -> fc.. ou fd..)
-    if (lower.startsWith('fc') || lower.startsWith('fd')) return true;
-
-    // Link-Local (fe80::/10 -> fe8.., fe9.., fea.., feb..)
-    if (
-      lower.startsWith('fe8') ||
-      lower.startsWith('fe9') ||
-      lower.startsWith('fea') ||
-      lower.startsWith('feb')
-    ) {
-      return true;
-    }
-
-    // Multicast IPv6 (ff00::/8)
-    if (lower.startsWith('ff')) return true;
-
-    return false;
-  }
-
-  return true; // Si format d'IP inconnu, refuser par prudence
+  return true; // Format inconnu ou adresse avec zone (fe80::1%eth0) : refus par prudence
 }
 
 export interface UrlSafetyResult {
@@ -116,7 +91,8 @@ export async function validateUrlSafety(urlStr: string): Promise<UrlSafetyResult
     };
   }
 
-  const hostname = parsed.hostname;
+  // Une IPv6 littérale est entre crochets dans une URL
+  const hostname = parsed.hostname.replace(/^\[(.*)\]$/, '$1');
 
   // Si le hostname est directement une IP littérale
   if (net.isIP(hostname)) {

@@ -63,6 +63,31 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
+  // Gestionnaire global d'erreurs : à installer avant les routes, qui héritent de celui en place à leur enregistrement
+  server.setErrorHandler((error: any, request, reply) => {
+    // Identifiant mal formé dans l'URL ou un filtre (UUID, nombre) : erreur de l'appelant, pas du moteur
+    if (error.code === '22P02') {
+      return reply.status(400).send({ error: { code: 'INVALID_PARAMETER', message: 'Paramètre invalide.' } });
+    }
+
+    const statusCode = error.statusCode || 500;
+    if (statusCode >= 500) {
+      // Le détail (requête SQL, chemin…) reste dans les journaux du serveur
+      request.log.error(error);
+      return reply.status(statusCode).send({
+        error: { code: 'INTERNAL_SERVER_ERROR', message: 'Une erreur inattendue est survenue.' },
+      });
+    }
+
+    request.log.warn(error);
+    return reply.status(statusCode).send({
+      error: {
+        code: error.code || 'INTERNAL_SERVER_ERROR',
+        message: error.message || 'Une erreur inattendue est survenue.',
+      },
+    });
+  });
+
   // 2. Route de vérification de santé (Healthcheck)
   server.get('/health', async () => {
     return {
@@ -115,18 +140,6 @@ export async function buildServer(): Promise<FastifyInstance> {
       return reply.sendFile('index.html');
     });
   }
-
-  // 5. Gestionnaire global d'erreurs
-  server.setErrorHandler((error: any, request, reply) => {
-    server.log.error(error);
-    const statusCode = error.statusCode || 500;
-    return reply.status(statusCode).send({
-      error: {
-        code: error.code || 'INTERNAL_SERVER_ERROR',
-        message: error.message || 'Une erreur inattendue est survenue.',
-      },
-    });
-  });
 
   return server;
 }
